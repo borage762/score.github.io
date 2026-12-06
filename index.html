@@ -1,0 +1,2380 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Score Studio — 作曲ノート</title>
+<style>
+:root{
+  --bg:#0e1016;--panel:#161922;--panel2:#1d212c;--line:#2a2f3c;
+  --text:#e7e9ee;--muted:#8b91a1;--accent:#e9b872;--accent2:#7aa2ff;
+  --paper:#fbf8f1;--ink:#24221e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:radial-gradient(1200px 600px at 15% -10%,#1c2234 0%,transparent 60%),var(--bg);
+  color:var(--text);font-family:"Yu Gothic UI","Hiragino Sans","Segoe UI",system-ui,sans-serif;
+  display:flex;flex-direction:column;min-height:100vh;
+}
+button{font:inherit;color:inherit}
+header{
+  display:flex;align-items:center;gap:14px;padding:12px 22px;
+  border-bottom:1px solid var(--line);background:rgba(14,16,22,.85);
+  backdrop-filter:blur(10px);position:sticky;top:0;z-index:20;
+  flex-wrap:wrap;row-gap:8px;              /* 狭いときは文字を縦に潰さず、ボタンごと次の行へ */
+}
+header .btn,header .tempo{white-space:nowrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.logo{
+  width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),#d9785f);color:#1a1208;
+  font-size:22px;font-family:"Segoe UI Symbol","Noto Music",serif;box-shadow:0 4px 14px rgba(233,184,114,.25);
+}
+.brand small{display:block;font-weight:400;color:var(--muted);font-size:11px;letter-spacing:.08em}
+.title-input{
+  background:transparent;border:1px solid transparent;color:var(--text);
+  font-size:15px;padding:7px 10px;border-radius:8px;width:220px;
+}
+.title-input:hover,.title-input:focus{border-color:var(--line);outline:none;background:var(--panel)}
+.credit-input{width:120px;font-size:13px}
+.credit-input::placeholder,.expr-input::placeholder{color:var(--muted)}
+.expr-input{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;
+  font:italic 700 14px "Times New Roman",Georgia,serif;padding:6px 8px;width:118px}
+.expr-input:focus{outline:none;border-color:var(--accent)}
+#lyrLine{padding:6px 4px}
+.spacer{flex:1}
+.group{display:flex;align-items:center;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.btn{
+  border:0;background:transparent;padding:7px 11px;border-radius:8px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text);transition:background .15s,color .15s;
+}
+.btn:hover{background:var(--panel2)}
+.btn:disabled{opacity:.35;cursor:default;background:transparent}
+.btn.on{background:var(--accent);color:#1a1208}
+.btn.primary{background:var(--accent);color:#1a1208;font-weight:700;padding:8px 16px}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.playing{background:#e46a5a;color:#fff}
+.btn svg{display:block}
+.icon-btn{width:34px;height:54px;justify-content:center;padding:0}
+.icon-btn svg{color:var(--text)}
+.icon-btn.on svg{color:#1a1208}
+.glyph{font-family:"Segoe UI Symbol","Noto Music",serif;font-size:18px;width:34px;justify-content:center}
+.tempo{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.tempo input{
+  width:72px;background:var(--panel);border:1px solid var(--line);color:var(--text);
+  border-radius:8px;padding:6px 8px;font:inherit;text-align:center;
+}
+.toolbar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 22px;
+  border-bottom:1px solid var(--line);background:rgba(22,25,34,.6);
+}
+.tlabel{font-size:11px;color:var(--muted);letter-spacing:.08em;margin:0 2px 0 6px}
+main{flex:1;padding:28px 22px 18px;display:flex;justify-content:center}
+.paper{
+  width:100%;max-width:1180px;background:var(--paper);border-radius:6px;padding:8px 24px 18px;
+  box-shadow:0 30px 80px rgba(0,0,0,.45),0 2px 0 rgba(255,255,255,.04) inset;
+  position:relative;
+}
+#score{display:block;cursor:default;user-select:none;touch-action:none}
+#score .staff{stroke:#4a463e;stroke-width:1}
+#score .bar{stroke:#2b2924;stroke-width:1.3}
+#score .ttl{font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;font-size:26px;fill:var(--ink);letter-spacing:.05em}
+#score .credit{font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;font-size:13px;fill:var(--ink)}
+#score .expr{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-size:15px;fill:var(--ink)}
+#score .vnum{font-family:"Yu Gothic UI","Hiragino Sans",sans-serif;font-size:12px;fill:var(--ink)}
+#score .tempo-mark{font-family:Georgia,serif;font-size:14px;fill:var(--ink);font-weight:700}
+#score .clef{font-family:"Segoe UI Symbol","Noto Music",serif;fill:var(--ink)}
+.tempo select{
+  background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;
+  padding:6px 4px;font:inherit;cursor:pointer;
+}
+.tempo select:focus,.tempo input:focus{outline:none;border-color:var(--accent)}
+#songTpl{font:inherit;font-size:13px;padding:7px 4px;width:104px}
+.tm-btn{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-weight:700;font-size:14px;padding:6px 7px;white-space:nowrap}
+#score .tmark{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-weight:700;font-size:15px;fill:var(--ink)}
+#songTpl:focus{outline:none}
+#songTpl option,#songTpl optgroup{background:var(--panel);color:var(--text)}
+#score .tupnum{font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:13px;fill:var(--ink)}
+#tups .btn{min-width:26px;justify-content:center;padding:7px 5px}
+#score .tsig{font-family:Georgia,serif;font-weight:700;font-size:25px;fill:var(--ink)}
+#score .mnum{font-family:Georgia,serif;font-style:italic;font-size:11px;fill:#8a8578}
+#score .note{color:var(--ink);fill:currentColor;transition:color .1s}
+#score .note.sel{color:#2f6bff}
+#score .note.play{color:#e07a2e}
+#score .acc{font-family:"Segoe UI Symbol",serif;font-size:19px}
+#score .hit{fill:transparent;cursor:ns-resize}
+#score .cursor{stroke:#2f6bff;stroke-width:1.5;stroke-dasharray:3 3}
+#score .cursor-tri{fill:#2f6bff}
+#score #ghost{color:#2f6bff;opacity:.35;pointer-events:none}
+#score .ghost-label{font-size:11px;fill:#2f6bff;font-family:"Yu Gothic UI",sans-serif}
+.statusbar{
+  display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap;
+  font-size:12px;color:var(--muted);padding:0 22px 10px;
+}
+.statusbar b{color:var(--text);font-weight:600}
+.pianowrap{
+  border-top:1px solid var(--line);background:linear-gradient(#141720,#0f1117);
+  padding:14px 22px 18px;display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+.piano-head{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
+.piano{position:relative;display:flex;height:130px;user-select:none;max-width:100%;overflow-x:auto}
+.wk{
+  width:42px;height:130px;background:linear-gradient(#fdfcf8,#ece8dd);border:1px solid #1a1c22;
+  border-radius:0 0 7px 7px;margin-right:-1px;cursor:pointer;position:relative;
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:7px;
+  font-size:10px;color:#9a9486;flex:none;
+}
+.wk .kb{font-size:10px;color:#b7b0a1;margin-bottom:2px}
+.wk.down,.wk:active{background:linear-gradient(#f3d9ac,#e9b872)}
+.bk{
+  position:absolute;top:0;width:26px;height:80px;background:linear-gradient(#2c2f38,#0b0c10);
+  border-radius:0 0 5px 5px;cursor:pointer;z-index:2;border:1px solid #000;
+  display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font-size:9px;color:#6c7080;
+}
+.bk.down,.bk:active{background:linear-gradient(#6a5434,#e9b872)}
+.hint{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.8}
+kbd{
+  background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+  padding:1px 6px;font-family:inherit;font-size:11px;color:var(--text);
+}
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
+  background:#222737;border:1px solid var(--line);color:var(--text);padding:10px 18px;
+  border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:50;
+  box-shadow:0 10px 30px rgba(0,0,0,.4);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:820px){.title-input{width:140px}.brand small{display:none}}
+@media print{
+  body{background:#fff}
+  header,.toolbar,.pianowrap,.statusbar,.toast{display:none!important}
+  main{padding:0}
+  .paper{box-shadow:none;max-width:none;padding:0;background:#fff}
+  #score .note.sel,#score .note.play{color:var(--ink)}
+  #score .cursor,#score .cursor-tri,#score #ghost{display:none}
+  .mode-badge{display:none!important}
+  .lyric-input{display:none!important}
+}
+/* 歌詞 */
+#score .lyric{font-family:"Yu Gothic UI","Hiragino Sans",sans-serif;font-size:13px;cursor:text}
+/* 強弱記号 */
+#score .dyn{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-weight:700;font-size:19px}
+.dyn-btn{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-weight:700;font-size:16px;min-width:32px;justify-content:center}
+#dyns .btn{min-width:32px;justify-content:center}
+#fings .btn{min-width:28px;justify-content:center;padding:7px 6px;font-weight:600}
+#reps .btn{min-width:30px;justify-content:center;padding:7px 5px}
+.volta-btn{font-family:Georgia,serif;font-weight:700}
+#score .volta{font-family:Georgia,serif;font-weight:700;font-size:13px}
+#score .fing{font-family:Georgia,serif;font-weight:700;font-size:12px}
+.lyric-input{
+  position:absolute;z-index:5;width:100px;padding:3px 6px;text-align:center;
+  font:13px "Yu Gothic UI","Hiragino Sans",sans-serif;color:#24221e;background:#fff;
+  border:2px solid #2f6bff;border-radius:6px;box-shadow:0 4px 14px rgba(47,107,255,.25);outline:none;
+}
+/* 確認モード */
+#clefBtn.on{background:var(--accent);color:#1a1208;font-weight:700}
+#staffBtn{border:1px solid var(--accent)}
+#staffBtn[hidden],#lowerClefBtn[hidden]{display:none}
+#lowerClefBtn:disabled{opacity:.45;cursor:default}
+#lowerClefBtn b{color:#7fd1a8}
+#lowerClefBtn .sym{font-family:'Segoe UI Symbol','Noto Music',serif;font-size:17px;line-height:0}
+#staffBtn b{color:var(--accent)}
+#staffBtn.lower{border-color:#7fd1a8}
+#staffBtn.lower b{color:#7fd1a8}
+#tpls .btn{min-width:32px;justify-content:center;padding:7px 8px;font-weight:600}
+#tpls .btn.on{background:#b98cff;color:#1b0d30}
+#chordBtn.on{background:#b98cff;color:#1b0d30;font-weight:700}
+#checkBtn.on{background:var(--accent2);color:#0d1430;font-weight:700}
+.mode-badge{
+  display:none;position:absolute;top:12px;right:14px;z-index:3;
+  background:var(--accent2);color:#0d1430;font-size:12px;font-weight:700;
+  padding:6px 12px;border-radius:999px;box-shadow:0 4px 14px rgba(122,162,255,.35);
+}
+body.checking .mode-badge{display:block}
+body.checking .paper{outline:3px solid var(--accent2);outline-offset:4px}
+body.checking #score .cursor,body.checking #score .cursor-tri{opacity:.25}
+body.checking #score #ghost{color:#7a8aa8}
+body.checking .wk.down{background:linear-gradient(#dfe7ff,#9fb8ff)}
+body.checking .bk.down{background:linear-gradient(#34406a,#7aa2ff)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">𝄞</div><div>Score Studio<small>作曲ノート</small></div></div>
+  <input id="title" class="title-input" maxlength="40" title="曲名">
+  <input id="lyricist" class="title-input credit-input" maxlength="40" placeholder="作詞" title="作詞者（楽譜の曲名の下・左に「作詞：」と表示）">
+  <input id="composer" class="title-input credit-input" maxlength="40" placeholder="作曲" title="作曲者（楽譜の曲名の下・右に「作曲：」と表示）">
+  <div class="spacer"></div>
+  <label class="tempo" title="1行に入れる小節の数">1行 <select id="mplSel"></select> 小節</label>
+  <label class="tempo" title="拍子：選択中の音符の小節（未選択なら入力位置の小節）から変更">拍子 <span id="tsWhere" style="color:var(--accent);font-size:11px"></span><select id="tsNum"></select><span style="color:var(--text)">/</span><select id="tsDen"></select></label>
+  <label class="tempo" title="テンポ：選択中の音符の小節（未選択なら入力位置の小節）から変更">テンポ <span id="tempoWhere" style="color:var(--accent);font-size:11px"></span>♩ =<input id="tempo" type="number" min="10" max="1000"> BPM</label>
+  <div class="group" id="tmarks">
+    <button class="btn tm-btn" data-tm="rit" title="rit.（だんだん遅く）：選択中の音符から、次の a tempo・テンポ変更（無ければ曲の最後）まで少しずつ遅くする。もう一度押すと外す">rit.</button>
+    <button class="btn tm-btn" data-tm="accel" title="accel.（だんだん速く）：選択中の音符から、次の a tempo・テンポ変更（無ければ曲の最後）まで少しずつ速くする。もう一度押すと外す">accel.</button>
+    <button class="btn tm-btn" data-tm="atempo" title="a tempo（もとの速さで）：rit.・accel. で変わった速さを、選択中の音符からテンポ欄の速さに戻す。もう一度押すと外す">a tempo</button>
+  </div>
+  <button id="play" class="btn primary" title="再生 / 停止 (Space)">▶ 再生</button>
+  <button id="playStart" class="btn group" title="選択に関係なく曲の最初から再生">⏮ 最初から</button>  <div class="group">
+    <button id="newBtn" class="btn" title="新規">新規</button>
+    <select id="songTpl" class="btn" title="曲のテンプレートから楽譜を作る（今の楽譜は「戻す」で復元できます）"></select>
+    <button id="saveBtn" class="btn" title="JSONで書き出し">保存</button>
+    <button id="loadBtn" class="btn" title="JSONを読み込み">開く</button>
+    <button id="printBtn" class="btn" title="印刷 / PDF">印刷</button>
+    <button id="pngBtn" class="btn" title="楽譜をPNG画像で保存">PNG</button>
+  </div>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</header>
+
+<div class="toolbar">
+  <button id="checkBtn" class="btn group" title="確認モード：音を鳴らすだけで入力しない (Shift)">♪ 確認モード</button>
+  <button id="chordBtn" class="btn group" title="和音モード：入力した音を直前（選択中）の音符に重ねる">和音</button>
+  <span class="tlabel">コード</span>
+  <div class="group" id="tpls"></div>
+  <select id="nstSel" class="btn group" title="段の数（2段以上は大譜表。表示している段を同時に再生。段を減らしても隠れた段の音符は残ります）">
+    <option value="1">1段</option><option value="2">2段（大譜表）</option><option value="3">3段（大譜表）</option><option value="4">4段（大譜表）</option>
+  </select>
+  <button id="lowerClefBtn" class="btn group" title="入力先の段の音部記号を へ音記号 ⇄ ト音記号 に切り替え（曲全体。鳴る音の高さは変わりません）。1段目はト音記号で固定" hidden></button>
+  <button id="staffBtn" class="btn group" title="入力する段を順に切り替え（楽譜の段をクリックしても切り替わります）" hidden></button>
+  <div class="group">
+    <button id="lyricBtn" class="btn" title="選択中（直前）の音符に、右で選んだ行（番）の歌詞を入力（音符のダブルクリックでも可）">歌詞</button>
+    <select id="lyrLine" class="btn" title="入力する歌詞の行（1番〜6番）。楽譜の歌詞をクリックするとその行に切り替わります"></select>
+  </div>
+  <span class="tlabel">音価</span>
+  <div class="group" id="durs"></div>
+  <span class="tlabel">休符</span>
+  <div class="group" id="rests"></div>
+  <button id="dotBtn" class="btn group" title="付点（次に入力する音符）"><span style="font-size:20px;line-height:0">•</span> 付点</button>
+  <span class="tlabel">臨時記号</span>
+  <div class="group" id="accs">
+    <button class="btn glyph" data-acc="0" title="なし">♮</button>
+    <button class="btn glyph" data-acc="0.5" title="半シャープ（四分音上げる）"></button>
+    <button class="btn glyph" data-acc="1" title="シャープ">♯</button>
+    <button class="btn glyph" data-acc="1.5" title="1.5シャープ（3/4音上げる）"></button>
+    <button class="btn glyph" data-acc="-0.5" title="半フラット（四分音下げる）"></button>
+    <button class="btn glyph" data-acc="-1" title="フラット">♭</button>
+    <button class="btn glyph" data-acc="-1.5" title="1.5フラット（3/4音下げる）"></button>
+  </div>
+  <span class="tlabel">連符</span>
+  <div class="group" id="tups">
+    <button class="btn" data-tup="0" title="連符なし">なし</button>
+    <button class="btn" data-tup="2" title="2連符（3つ分の長さに2つ。8分の6拍子などで）">2</button>
+    <button class="btn" data-tup="3" title="3連符（2つ分の長さに3つ）">3</button>
+    <button class="btn" data-tup="4" title="4連符（3つ分の長さに4つ。8分の6拍子などで）">4</button>
+    <button class="btn" data-tup="5" title="5連符（4つ分の長さに5つ）">5</button>
+    <button class="btn" data-tup="6" title="6連符（4つ分の長さに6つ）">6</button>
+    <button class="btn" data-tup="7" title="7連符（4つ分の長さに7つ）">7</button>
+    <button class="btn" data-tup="8" title="8連符（6つ分の長さに8つ）">8</button>
+    <button class="btn" data-tup="9" title="9連符（8つ分の長さに9つ）">9</button>
+    <button class="btn" data-tup="10" title="10連符（8つ分の長さに10）">10</button>
+    <button class="btn" data-tup="11" title="11連符（8つ分の長さに11）">11</button>
+    <button class="btn" data-tup="12" title="12連符（8つ分の長さに12）">12</button>
+  </div>
+  <span class="tlabel">強弱</span>
+  <div class="group" id="dyns">
+    <button class="btn dyn-btn" data-dyn="p" title="ピアノ（弱く）：選択中の音符から">p</button>
+    <button class="btn dyn-btn" data-dyn="dz" title="Dz（このアプリ独自の記号）：選択中の音符から普通の強さに戻す。p・f の後を普通の強さに戻すときに">Dz</button>
+    <button class="btn dyn-btn" data-dyn="f" title="フォルテ（強く）：選択中の音符から">f</button>
+    <button class="btn" data-dyn="<" title="クレッシェンド（だんだん強く）：選択中の音符からその小節の終わりまで。続けて終わりにしたい音符を選んでもう一度押すと、そこまで伸びる">＜</button>
+    <button class="btn" data-dyn=">" title="デクレッシェンド（だんだん弱く）：選択中の音符からその小節の終わりまで。続けて終わりにしたい音符を選んでもう一度押すと、そこまで伸びる">＞</button>
+  </div>
+  <span class="tlabel">発想</span>
+  <div class="group">
+    <input id="exprInput" class="expr-input" list="exprList" maxlength="30" placeholder="発想標語" autocomplete="off"
+      title="発想標語：選択中の音符（未選択なら直前の音符）に付ける。一覧から選ぶか、自由に書いて Enter。空にして Enter で外す">
+    <datalist id="exprList"></datalist>
+  </div>
+  <span class="tlabel">反復</span>
+  <div class="group" id="reps">
+    <button class="btn icon-btn" data-rep="start" title="反復の始まり（𝄆）：選択中の音符の小節（未選択なら入力位置の小節）の頭に付ける。もう一度押すと外す"><svg width="22" height="26" viewBox="0 0 22 26" fill="currentColor"><rect x="3" y="2" width="3.5" height="22"/><rect x="9" y="2" width="1.3" height="22"/><circle cx="15" cy="10" r="2"/><circle cx="15" cy="16" r="2"/></svg></button>
+    <button class="btn icon-btn" data-rep="end" title="反復の終わり（𝄇）：選択中の音符の小節（未選択なら最後に入力した小節）の終わりに付ける。再生すると反復の始まり（無ければ曲の最初）に戻る。もう一度押すと外す"><svg width="22" height="26" viewBox="0 0 22 26" fill="currentColor"><circle cx="7" cy="10" r="2"/><circle cx="7" cy="16" r="2"/><rect x="11.7" y="2" width="1.3" height="22"/><rect x="15.5" y="2" width="3.5" height="22"/></svg></button>
+    <button class="btn volta-btn" data-volta="1" title="1番括弧：選択中の音符の小節（未選択なら入力位置の小節）に付ける。続けて終わりにしたい小節を選んでもう一度押すと、そこまで伸びる。付けた最初の小節でもう一度押すと外す">1.</button>
+    <button class="btn volta-btn" data-volta="2" title="2番括弧（使い方は1番括弧と同じ）">2.</button>
+    <button class="btn volta-btn" data-volta="3" title="3番括弧（使い方は1番括弧と同じ）">3.</button>
+    <button class="btn volta-btn" data-volta="4" title="4番括弧（使い方は1番括弧と同じ）">4.</button>
+  </div>
+  <span class="tlabel">指番号</span>
+  <div class="group" id="fings">
+    <button class="btn" data-fing="1" title="指番号 1（親指）：選択中の音符に付ける。和音は続けて押すと低い音から順に (キー 1)">1</button>
+    <button class="btn" data-fing="2" title="指番号 2（人差し指） (キー 2)">2</button>
+    <button class="btn" data-fing="3" title="指番号 3（中指） (キー 3)">3</button>
+    <button class="btn" data-fing="4" title="指番号 4（薬指） (キー 4)">4</button>
+    <button class="btn" data-fing="5" title="指番号 5（小指） (キー 5)">5</button>
+  </div>
+  <span class="tlabel">メトロノーム</span>
+  <div class="group" id="metroGrp">
+    <button id="metroBtn" class="btn" title="再生中にメトロノームを鳴らす ON/OFF（1拍目は高い音）">再生時 ON</button>
+    <button id="metroSolo" class="btn" title="メトロノームだけを鳴らす / 止める（テンポ欄・拍子欄の速さと拍子で）">単体 ▶</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="group">
+    <button id="undoBtn" class="btn" title="元に戻す">↶ 戻す</button>
+    <button id="redoBtn" class="btn" title="やり直す">↷ やり直す</button>
+    <button id="delBtn" class="btn" title="削除 (Backspace)">削除</button>
+  </div>
+</div>
+
+<main><div class="paper" id="paper"><div class="mode-badge">♪ 確認モード — 音を鳴らすだけで入力されません（Shiftで解除）</div><svg id="score"></svg><input id="lyricInput" class="lyric-input" maxlength="40" hidden autocomplete="off"></div></main>
+<div class="statusbar" id="status"></div>
+
+<div class="pianowrap">
+  <div class="piano-head">
+    <button id="octDown" class="btn group" title="オクターブ下">−</button>
+    <span>鍵盤オクターブ <b id="octLabel" style="color:var(--text)"></b></span>
+    <button id="octUp" class="btn group" title="オクターブ上">＋</button>
+  </div>
+  <div class="piano" id="piano"></div>
+  <div class="hint">
+    <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd><kbd>G</kbd><kbd>H</kbd><kbd>J</kbd> ド〜シを入力（直前の音と同じオクターブ） ·
+    続けて <kbd>+</kbd> で♯ / <kbd>-</kbd> で♭（臨時記号のボタンでも。音符をクリックして選んでから押すと、その音符が変わる） · <kbd>K</kbd> 直前の音と同じ長さの休符 ·
+    <kbd>Space</kbd> 再生 · <kbd>Backspace</kbd> 削除 · <kbd>Shift</kbd> 確認モード（鳴らすだけ）（※IMEは半角で）<br>
+    五線をクリックでその小節を選択 · 音符をドラッグで音高変更 ·
+    強弱：音符を選んで p / Dz（普通の強さに戻す） / f / ＜ / ＞（もう一度押すと外す）。＜＞ は付けた後に終わりの音符を選んでもう一度押すと、そこまで伸びる ·
+    指番号：<kbd>1</kbd>〜<kbd>5</kbd>（和音は続けて押すと低い音から順に、同じ番号でもう一度押すと外す） ·
+    テンポ・拍子：音符を選んでから変えるとその小節から変更 ·
+    rit.／accel.：選んだ音符から次の a tempo（もとの速さ）まで、だんだん遅く／速く ·
+    反復：小節に 𝄆（始まり）・𝄇（終わり）を付けると再生でも繰り返す。番括弧 1.〜4. は、何回目に通るときに弾く小節かを示す（付けた後、終わりの小節を選んでもう一度押すと伸びる）。1番〜3番括弧の終わりは 𝄇 が無くても戻る ·
+    メトロノーム：「再生時 ON」で再生中に拍を鳴らす（1拍目は高い音）。「単体 ▶」でメトロノームだけを鳴らす ·
+    コード：M / m / 7 など選んでから音を入力 → その音を根音にした和音を追加（続けて <kbd>+</kbd>/<kbd>-</kbd> で和音ごと♯/♭、もう一度押すと解除） ·
+    段数：1〜4段から選ぶ（2段以上は大譜表で全段を同時に再生）。段をクリックすると入力先が切り替わります。「○段目：へ音記号/ト音記号」で入力先の段の記号を切り替え（1段目はト音記号） ·
+    発想標語：音符を選んで、一覧から選ぶか書いて <kbd>Enter</kbd>（空にすると外す）。作詞・作曲は曲名の横の欄に ·
+    歌詞：「歌詞」の横で 1番〜6番 を選び、音符をダブルクリック → 入力して <kbd>Enter</kbd>/<kbd>Tab</kbd> で次の音符、<kbd>Shift</kbd>+<kbd>Tab</kbd> で前、<kbd>Esc</kbd> で閉じる
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+/* ========== 状態 ========== */
+const $ = id => document.getElementById(id);
+const LETTERS = ['C','D','E','F','G','A','B'];
+const SOLFA = ['ド','レ','ミ','ファ','ソ','ラ','シ'];
+const SEMI = [0,2,4,5,7,9,11];
+const DURS = [
+  {v:16,name:'全音符'},{v:8,name:'2分音符'},{v:4,name:'4分音符'},{v:2,name:'8分音符'},{v:1,name:'16分音符'},
+  {v:0.5,name:'32分音符'},{v:0.25,name:'64分音符'}
+];
+const STORE_KEY = 'scoreStudio.v1';
+// s: 全音階ステップ（0 = C4, 1 = D4 …）, acc: -1/0/1, dur: 16分音符単位, rest: 休符か
+const DEMO = {title:'きらきら星', tempo:120, notes:[
+  [0,4],[0,4],[4,4],[4,4],[5,4],[5,4],[4,8],[3,4],[3,4],[2,4],[2,4],[1,4],[1,4],[0,8]
+].map(([s,dur]) => ({s, acc:0, dur, rest:false}))};
+
+/* ========== 曲のテンプレート ==========
+   音の書き方：「音名(#/b)オクターブ:音価」。音価 w=全 h=2分 q=4分 e=8分 s=16分、末尾の . で付点。
+   和音は + でつなぐ（先頭が一番下の音）。r は休符。| は小節の区切り（読みやすくするためだけ） */
+function tplNote(tok){
+  const [p, d] = tok.split(':');
+  const dur = {w:16, h:8, q:4, e:2, s:1}[d[0]], dot = d.endsWith('.');
+  if (p === 'r') return {s:0, acc:0, dur, rest:true, dot};
+  const ps = p.split('+').map(x => {
+    const m = /^([A-G])([#b]?)(\d)$/.exec(x);
+    return {s: LETTERS.indexOf(m[1]) + (m[3] - 4) * 7, acc: m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0};
+  });
+  return {s: ps[0].s, acc: ps[0].acc, dur, rest:false, dot, ...(ps.length > 1 ? {extra: ps.slice(1)} : {})};
+}
+const tplSeq = str => str.trim().split(/\s+/).filter(t => t !== '|').map(tplNote);
+// 伴奏用の和音（へ音記号の段）
+const CH = {C:'C3+E3+G3', Am:'C3+E3+A3', Em:'B2+E3+G3', F:'C3+F3+A3', G:'B2+D3+G3', G7:'B2+F3+G3',
+            Dm:'D3+F3+A3', D:'D3+F#3+A3', CG:'G2+C3+E3', G7b:'G2+B2+F3'};
+const ch = str => str.replace(/\b([A-Za-z0-9]+):/g, (m, c) => CH[c] ? `${CH[c]}:` : m);   // 和音名だけ置き換える（音名・休符はそのまま）
+const SONG_TPLS = [
+  {id:'joy', composer:'ベートーヴェン', group:'クラシック', title:'歓喜の歌', sub:'ベートーヴェン「交響曲第9番」より', tempo:100,
+   notes: `E4:q E4:q F4:q G4:q | G4:q F4:q E4:q D4:q | C4:q C4:q D4:q E4:q | E4:q. D4:e D4:h |
+           E4:q E4:q F4:q G4:q | G4:q F4:q E4:q D4:q | C4:q C4:q D4:q E4:q | D4:q. C4:e C4:h |
+           D4:q D4:q E4:q C4:q | D4:q E4:e F4:e E4:q C4:q | D4:q E4:e F4:e E4:q D4:q | C4:q D4:q G3:h |
+           E4:q E4:q F4:q G4:q | G4:q F4:q E4:q D4:q | C4:q C4:q D4:q E4:q | D4:q. C4:e C4:h`,
+   lower: `C3:q E3+G3:q G2:q E3+G3:q | G2:q B2+F3:q D3:q B2+F3:q | C3:q E3+G3:q G2:q E3+G3:q | C3:q E3+G3:q G2:q B2+D3+F3:q | C3:q E3+G3:q G2:q E3+G3:q | G2:q B2+F3:q D3:q B2+F3:q | C3:q E3+G3:q G2:q E3+G3:q | G2:q B2+F3:q C3:q E3+G3:q | G2:q B2+D3:q C3:q E3+G3:q | G2:q B2+D3:q C3:q E3+G3:q | G2:q B2+D3:q C3+E3+G3:q G2+B2+D3:q | C3+E3+G3:q G2+B2+D3:q G2:q B2+D3+F3:q | C3:q E3+G3:q G2:q E3+G3:q | G2:q B2+F3:q D3:q B2+F3:q | C3:q E3+G3:q G2:q E3+G3:q | G2:q B2+F3:q C3+E3+G3:h`},
+  {id:'pomp', composer:'エルガー', group:'クラシック', title:'威風堂々 第1番', sub:'エルガー（中間部の旋律）', tempo:88,
+   notes: `C5:h B4:e C5:e D5:q | A4:h G4:h | F4:h E4:e F4:e G4:q | D4:w |
+           E4:h F#4:e G4:q A4:e | D5:h G4:h | C5:h C5:e B4:q A4:e | G4:w |
+           C5:h B4:e C5:e D5:q | A4:h G4:h | F4:h E4:e F4:e G4:q | D4:w |
+           E4:h F#4:e G4:q A4:e | D5:h G4:h | F5:h F5:e E5:q D5:e | E5:w |
+           A4:h B4:e C5:q D5:e | G4:h C5:h | C4:h F4:e E4:q D4:e | C4:w`,
+   lower: `C3+E3+G3:h B2+D3+G3:h | A2+C3+E3:h E2+B2+E3:h | F2+A2+C3:h E2+G2+C3:h | D2+F2+A2:h G2+B2+D3:h | C3+E3+G3:h D3+A3+C4:h | G2+B2+D3:h B2+D3+G3:h | A2+C3+E3:h D3+F#3+A3:h | G2+D3+G3:h G2+B2+D3:h | C3+E3+G3:h B2+D3+G3:h | A2+C3+E3:h E2+B2+E3:h | F2+A2+C3:h E2+G2+C3:h | D2+F2+A2:h G2+B2+D3:h | C3+E3+G3:h D3+A3+C4:h | G2+B2+D3:h B2+D3+G3:h | D3+F3+A3:h G2+B2+D3:h | C3+E3+G3:h C3+G3+C4:h | F2+C3+A3:h G2+D3+G3:h | E2+C3+G3:h A2+C3+E3:h | G2+C3+E3:h G2+B2+D3:h | C3+E3+G3:h C2+C3:h`},
+  {id:'sonatina', composer:'クレメンティ', group:'クラシック', title:'ソナチネ 36-1 第1楽章', sub:'クレメンティ（冒頭15小節・原曲どおり）', tempo:120, ts:{num:2, den:2},
+   notes: `C5:q E5:e C5:e G4:q G4:q | C5:q E5:e C5:e G4:q G5:q | F5:e E5:e D5:e C5:e B4:e C5:e B4:e C5:e | D5:e C5:e B4:e A4:e G4:q r:q |
+           C5:q E5:e C5:e G4:q G4:q | E5:q G5:e E5:e C5:q E5:e C5:e | D5:e B4:e C5:e A4:e B4:e G4:e A4:e F#4:e | G4:e A4:e B4:e C5:e D5:e E5:e F#5:e G5:e |
+           A4:q A5:q A5:q A5:q | B4:e C5:e D5:e E5:e F#5:e G5:e A5:e B5:e | C5:q C6:q C6:q C6:q | D5:e G5:e B5:e D6:e C6:e B5:e A5:e G5:e |
+           F#5:e E5:e G5:e F#5:e A5:e G5:e F#5:e E5:e | E5:e D5:e C5:e B4:e D5:e C5:e B4:e A4:e | G4:h r:h`,
+   lower: `C3:q r:q r:h | C3:q r:q r:h | C3:q r:q C3:q r:q | G2:q r:q G3:e F3:e E3:e D3:e |
+           C3:q r:q r:h | C4:q r:q r:q F#3:q | G3:q C3:q D3:q D2:q | G2:q r:q r:h |
+           F#3:e D4:e A3:e D4:e F#3:e D4:e A3:e D4:e | G3:q r:q r:h | A3:e D4:e C4:e D4:e A3:e D4:e C4:e D4:e | B3:q r:q r:h |
+           C4:q r:q C3:q r:q | D3:q r:q D2:q r:q | G2:e B2:e D3:e G3:e G2:q r:q`},
+  {id:'eine', composer:'モーツァルト', group:'クラシック', title:'アイネ・クライネ・ナハトムジーク', sub:'モーツァルト 第1楽章（冒頭）', tempo:132,
+   notes: `C5:q r:e G4:e C5:q r:e G4:e | C5:e G4:e C5:e E5:e G5:q r:q | F5:q r:e D5:e F5:q r:e D5:e | F5:e D5:e B4:e D5:e G4:q r:q |
+           C5:e r:e C5:q. E5:e D5:e C5:e | C5:e B4:e B4:q. D5:e F5:e B4:e | D5:e C5:e C5:q. E5:e D5:e C5:e | C5:e B4:e B4:q. D5:e F5:e B4:e |
+           C5:e C5:e B4:e A4:s B4:s C5:e C5:e D5:e C5:s D5:s | E5:e E5:e F5:e E5:s F5:s G5:q r:q`,
+   lower: `C3:q r:e G2:e C3:q r:e G2:e | C3:e G2:e C3:e E3:e G3:q r:q | F3:q r:e D3:e F3:q r:e D3:e | F3:e D3:e B2:e D3:e G2:q r:q | C3+E3:e C3+E3:e C3+E3:e C3+E3:e C3+E3:e C3+E3:e C3+E3:e C3+E3:e | B2+F3:e B2+F3:e B2+F3:e B2+F3:e B2+F3:e B2+F3:e B2+F3:e B2+F3:e | C3+E3:e C3+E3:e C3+E3:e C3+E3:e C3+E3:e C3+E3:e C3+E3:e C3+E3:e | B2+F3:e B2+F3:e B2+F3:e B2+F3:e B2+F3:e B2+F3:e B2+F3:e B2+F3:e | C3+E3:e C3+E3:e G2+D3:e G2+D3:e C3+E3:e C3+E3:e G2+B2:e G2+B2:e | C3+E3:e C3+E3:e D3+F3:e D3+F3:e G2+B2+D3:q r:q`},
+  {id:'spring', composer:'ヴィヴァルディ', group:'クラシック', title:'春 第1楽章', sub:'ヴィヴァルディ「四季」より（冒頭）', tempo:100,
+   notes: `r:h r:q r:e C5:e | E5:e E5:e E5:e D5:s C5:s G5:q. G5:s F5:s | E5:e E5:e E5:e D5:s C5:s G5:q. G5:s F5:s | E5:e F5:s G5:s F5:e E5:e D5:e B4:e G4:e C5:e |
+           E5:e E5:e E5:e D5:s C5:s G5:q. G5:s F5:s | E5:e E5:e E5:e D5:s C5:s G5:q. G5:s F5:s | E5:e F5:s G5:s F5:e E5:e D5:q r:e C5:e |
+           G5:e F5:s E5:s F5:e G5:e A5:e G5:q C5:e | G5:e F5:s E5:s F5:e G5:e A5:e G5:q C5:e | A5:e G5:q F5:e E5:e D5:s C5:s D5:q |
+           C5:q r:e C5:e G5:e F5:s E5:s F5:e G5:e | A5:e G5:q C5:e G5:e F5:s E5:s F5:e G5:e | A5:e G5:q C5:e A5:e G5:q F5:e | E5:e D5:s C5:s D5:q C5:q r:q`,
+   lower: `r:w | C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e | C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e | C3+G3:e C3+G3:e F3+A3:e C3+G3:e G2+D3:e G2+D3:e G2+B2:e C3+G3:e | C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e | C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e | C3+G3:e C3+G3:e F3+A3:e C3+G3:e G2+B2+D3:q r:q | C3+G3:e C3+G3:e C3+G3:e C3+G3:e F3+A3:e C3+G3:e C3+G3:e C3+G3:e | C3+G3:e C3+G3:e C3+G3:e C3+G3:e F3+A3:e C3+G3:e C3+G3:e C3+G3:e | F2+C3+A3:e F2+C3+A3:e F2+C3+A3:e F2+C3+A3:e C3+G3:e C3+G3:e G2+B2+D3:q | C3+E3+G3:q r:q C3+G3:e C3+G3:e C3+G3:e C3+G3:e | F3+A3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e C3+G3:e | F3+A3:e C3+G3:e C3+G3:e C3+E3:e F3+A3:e C3+G3:e C3+G3:e F3+A3:e | C3+G3:e C3+G3:e G2+B2+D3:q C3+E3+G3:q r:q`},
+  {id:'minuet', composer:'ペツォールト', group:'クラシック', title:'メヌエット ト長調', sub:'ペツォールト（伝 J.S.バッハ）前半・原曲どおり', tempo:120, ts:{num:3, den:4},
+   notes: `D5:q G4:e A4:e B4:e C5:e | D5:q G4:q G4:q | E5:q C5:e D5:e E5:e F#5:e | G5:q G4:q G4:q |
+           C5:q D5:e C5:e B4:e A4:e | B4:q C5:e B4:e A4:e G4:e | F#4:q G4:e A4:e B4:e G4:e | B4:q A4:h |
+           D5:q G4:e A4:e B4:e C5:e | D5:q G4:q G4:q | E5:q C5:e D5:e E5:e F#5:e | G5:q G4:q G4:q |
+           C5:q D5:e C5:e B4:e A4:e | B4:q C5:e B4:e A4:e G4:e | A4:q B4:e A4:e G4:e F#4:e | G4:h.`,
+   lower: `G3+B3+D4:h A3:q | B3:h. | C4:h. | B3:h. | A3:h. | G3:h. | D4:q B3:q G3:q | D4:q D3:e C4:e B3:e A3:e | B3:h A3:q | G3:q B3:q G3:q | C4:h. | B3:q C4:e B3:e A3:e G3:e | A3:h F#3:q | G3:h B3:q | C4:q D4:q D3:q | G3:h G2:q`},
+  {id:'elise', composer:'ベートーヴェン', group:'クラシック', title:'エリーゼのために', sub:'ベートーヴェン（冒頭の主題）', tempo:80, ts:{num:3, den:8},
+   notes: `r:q E5:s D#5:s | E5:s D#5:s E5:s B4:s D5:s C5:s | A4:e r:s C4:s E4:s A4:s | B4:e r:s E4:s G#4:s B4:s | C5:e r:s E4:s E5:s D#5:s |
+           E5:s D#5:s E5:s B4:s D5:s C5:s | A4:e r:s C4:s E4:s A4:s | B4:e r:s E4:s C5:s B4:s | A4:q.`,
+   lower: `r:q. | r:q. | A2:s E3:s A3:s r:e. | E2:s E3:s G#3:s r:e. | A2:s E3:s A3:s r:e. |
+           r:q. | A2:s E3:s A3:s r:e. | E2:s E3:s G#3:s r:e. | A2:s E3:s A3:s r:e.`},
+  {id:'turca', composer:'モーツァルト', group:'クラシック', title:'トルコ行進曲', sub:'モーツァルト「ピアノソナタ第11番」第3楽章（冒頭）', tempo:126, ts:{num:2, den:4},
+   notes: `r:q B4:s A4:s G#4:s A4:s | C5:e r:e D5:s C5:s B4:s C5:s | E5:e r:e F5:s E5:s D#5:s E5:s | B5:s A5:s G#5:s A5:s B5:s A5:s G#5:s A5:s | C6:q A5:e C6:e |
+           B5:e F#5+A5:e E5+G5:e F#5+A5:e | B5:e F#5+A5:e E5+G5:e F#5+A5:e | B5:e F#5+A5:e E5+G5:e D#5+F#5:e | E5:q r:q`,
+   lower: `r:h | A3:e C4+E4:e C4+E4:e C4+E4:e | A3:e C4+E4:e C4+E4:e C4+E4:e | A3:e C4+E4:e A3:e C4+E4:e | A3:e C4+E4:e C4+E4:e C4+E4:e |
+           E3:e B3+E4:e B3+E4:e B3+E4:e | E3:e B3+E4:e B3+E4:e B3+E4:e | E3:e B3+E4:e B2:e B3:e | E3:q r:q`},
+  {id:'mary', composer:'アメリカ民謡', group:'童謡', title:'メリーさんの羊', sub:'アメリカ民謡', tempo:120,
+   notes: `E4:q. D4:e C4:q D4:q | E4:q E4:q E4:q r:q | D4:q D4:q D4:q r:q | E4:q G4:q G4:q r:q |
+           E4:q. D4:e C4:q D4:q | E4:q E4:q E4:q r:q | D4:q D4:q E4:q D4:q | C4:h r:h`,
+   lower: ch(`C:w | C:w | G:w | C:w | C:w | C:w | G:w | C:h r:h`)},
+  {id:'alps', composer:'アメリカ民謡', group:'童謡', title:'アルプス一万尺', sub:'アメリカ民謡（ヤンキー・ドゥードゥル）', tempo:120, ts:{num:2, den:4},
+   notes: `r:q. G4:e | C5:e C5:e D5:e E5:e | C5:e E5:e D5:e B4:e | C5:e C5:e D5:e E5:e | C5:q B4:e G4:e |
+           C5:e C5:e D5:e E5:e | F5:e E5:e D5:e C5:e | B4:e G4:e A4:e B4:e | C5:q C5:e r:e |
+           A4:e. B4:s A4:e G4:e | A4:e B4:e C5:q | G4:e. A4:s G4:e F4:e | E4:e F4:e G4:e r:e |
+           A4:e. B4:s A4:e G4:e | A4:e B4:e C5:e A4:e | G4:e C5:e B4:e D5:e | C5:q C5:e r:e`,
+   lower: ch(`r:h | C:h | C:q G:q | C:h | C:q G:q | C:h | F:h | G:h | C:h |
+              F:h | F:q C:q | G7:h | C:h | F:h | F:h | C:q G:q | C:h`)},
+  {id:'clock', group:'童謡', title:'大きなのっぽの古時計', sub:'ヘンリー・クレイ・ワーク 作曲（歌全体）', composer:'ヘンリー・クレイ・ワーク', tempo:96,
+   notes: `r:h. G4:q | C5:q B4:e C5:e D5:q C5:e D5:e | E5:q F5:e E5:e A4:q D5:e D5:e | C5:q C5:e C5:e B4:q B4:e B4:e | C5:h. G4:e G4:e |
+           C5:q B4:e C5:e D5:q C5:e D5:e | E5:q F5:e E5:e A4:q D5:e D5:e | C5:q C5:e C5:e B4:e B4:e B4:q | C5:h. C5:e E5:e |
+           G5:q E5:e D5:e C5:q B4:e C5:e | D5:e C5:e B4:e A4:e G4:q C5:e E5:e | G5:q E5:e D5:e C5:q B4:e C5:e | D5:h. G4:e G4:e |
+           C5:e r:e r:q D5:e r:e r:q | E5:s E5:s E5:e F5:e E5:e A4:q D5:e D5:e | C5:h B4:h | C5:h. r:q`,
+   lower: ch(`r:w | C:w | C:h F:h | C:h G:h | C:w | C:w | C:h F:h | C:h G:h | C:w |
+              C:w | G:h C:h | C:w | G7:w | C:h G:h | C:h F:h | C:h G7:h | C:h. r:q`)},
+  {id:'kuri', composer:'イギリス民謡', group:'童謡', title:'大きな栗の木の下で', sub:'イギリス民謡', tempo:96, ts:{num:2, den:4},
+   notes: `C4:q C4:e D4:e | E4:e E4:e G4:q | E4:e E4:e D4:e D4:e | C4:h | E4:q E4:e F4:e | G4:q C5:q | A4:q C5:q | G4:h |
+           C5:q C5:q | B4:q G4:q | A4:e A4:e A4:e A4:e | G4:h | C4:q C4:e D4:e | E4:e E4:e G4:q | E4:e E4:e D4:e D4:e | C4:h`,
+   lower: ch(`C:h | C:h | G:h | C:h | C:h | C:h | F:h | C:h | C:h | G:h | F:h | C:h | C:h | C:h | G:h | C:h`)},
+  {id:'kaeru', composer:'ドイツ民謡', group:'童謡', title:'かえるの合唱', sub:'ドイツ民謡', tempo:100,
+   notes: `C4:q D4:q E4:q F4:q | E4:q D4:q C4:h | E4:q F4:q G4:q A4:q | G4:q F4:q E4:h |
+           C4:q r:q C4:q r:q | C4:q r:q C4:q r:q | C4:e C4:e D4:e D4:e E4:e E4:e F4:e F4:e | E4:q D4:q C4:h`,
+   lower: ch(`C:w | C:w | C:h F:h | C:w | C:w | C:w | C:h G7:h | C:w`)},
+  {id:'chocho', composer:'ドイツ民謡', group:'童謡', title:'ちょうちょう', sub:'ドイツ民謡（原曲「ヘンスヒェン・クライン」の旋律）', tempo:100, ts:{num:2, den:4},
+   notes: `G4:e E4:e E4:q | F4:e D4:e D4:q | C4:e D4:e E4:e F4:e | G4:e G4:e G4:q |
+           G4:e E4:e E4:q | F4:e D4:e D4:q | C4:e E4:e G4:e G4:e | C4:q r:q |
+           D4:e D4:e D4:e D4:e | D4:e E4:e F4:q | E4:e E4:e E4:e E4:e | E4:e F4:e G4:q |
+           G4:e E4:e E4:q | F4:e D4:e D4:q | C4:e E4:e G4:e G4:e | C4:h`,
+   lower: ch(`C:h | G7:h | C:h | C:h | C:h | G7:h | C:q G7:q | C:q r:q |
+              G:h | G7:h | C:h | C:h | C:h | G7:h | C:q G7:q | C:h`)},
+  {id:'bunbun', composer:'ボヘミア民謡', group:'童謡', title:'ぶんぶんぶん', sub:'ボヘミア民謡', tempo:100, ts:{num:2, den:4},
+   notes: `G4:q F4:q | E4:q r:q | D4:e E4:e F4:e D4:e | C4:q r:q |
+           E4:e F4:e G4:e E4:e | D4:e E4:e F4:e D4:e | E4:e F4:e G4:e E4:e | D4:e E4:e F4:e D4:e |
+           G4:q F4:q | E4:q r:q | D4:e E4:e F4:e D4:e | C4:q r:q`,
+   lower: ch(`C:h | C:q r:q | G7:h | C:q r:q | C:h | G7:h | C:h | G7:h | C:h | C:q r:q | G7:h | C:q r:q`)},
+  {id:'london', composer:'イギリス民謡', group:'童謡', title:'ロンドン橋', sub:'イギリス民謡', tempo:108, ts:{num:2, den:4},
+   notes: `G4:e. A4:s G4:e F4:e | E4:e F4:e G4:q | D4:e E4:e F4:q | E4:e F4:e G4:q |
+           G4:e. A4:s G4:e F4:e | E4:e F4:e G4:q | D4:q G4:q | E4:e C4:q.`,
+   lower: ch(`C:h | C:h | G7:h | C:h | C:h | C:h | G7:h | C:h`)},
+  {id:'twinkle', composer:'フランス民謡', group:'童謡', title:'きらきら星', sub:'起動時の見本（メロディのみ）', tempo:120, demo:true},
+];
+
+const TS_DENS = [2, 4, 8, 16];
+function normTS(t){
+  const num = Math.round(+(t && t.num)), den = +(t && t.den);
+  return {num: num >= 1 && num <= 16 ? num : 4, den: TS_DENS.includes(den) ? den : 4};
+}
+let state = load() || structuredClone(DEMO);
+function normTSMap(m){
+  const r = {};
+  if (m && typeof m === 'object') for (const k in m) { const i = Math.floor(+k); if (i >= 1) r[i] = normTS(m[k]); }
+  return r;
+}
+state.ts = normTS(state.ts);          // 曲頭の拍子（古い保存データは 4/4）
+state.tsMap = normTSMap(state.tsMap); // 途中の拍子変更 {小節index(0始まり): {num, den}}
+const clampTempo = v => Math.max(10, Math.min(1000, +v || 120));
+function normTempoMap(m){
+  const r = {};
+  if (m && typeof m === 'object') for (const k in m) { const i = Math.floor(+k); if (i >= 1 && +m[k]) r[i] = clampTempo(m[k]); }
+  return r;
+}
+state.tempoMap = normTempoMap(state.tempoMap); // 途中のテンポ変更 {小節index(0始まり): BPM}
+// 反復記号 {小節index: {start: 頭に 𝄆, end: 終わりに 𝄇}}、番括弧 {始まりの小節index: {n: 1〜4, len: 小節数}}
+const MAX_VOLTA = 4;
+function normRepeats(m){
+  const r = {};
+  if (m && typeof m === 'object') for (const k in m) {
+    const i = Math.floor(+k), v = m[k] || {};
+    if (i >= 0 && (v.start || v.end)) r[i] = {...(v.start ? {start: true} : {}), ...(v.end ? {end: true} : {})};
+  }
+  return r;
+}
+function normVoltas(m){
+  const r = {};
+  let until = -1;                       // 重なった番括弧は後ろを捨てる
+  if (m && typeof m === 'object') Object.keys(m).map(Number).filter(i => i >= 0).sort((a, b) => a - b).forEach(i => {
+    const v = m[i] || {}, n = Math.round(+v.n), l = Math.max(1, Math.round(+v.len) || 1);
+    if (n >= 1 && n <= MAX_VOLTA && i > until) { r[i] = {n, len: l}; until = i + l - 1; }
+  });
+  return r;
+}
+state.repeats = normRepeats(state.repeats);
+state.voltas = normVoltas(state.voltas);
+const TEMPO_MARKS = {rit: 'rit.', accel: 'accel.', atempo: 'a tempo'};
+const DYN_TEXT = {p: 'p', dz: 'Dz', f: 'f'};
+const dynOf = d => d === 'mf' ? 'dz' : d;   // 以前の mf は Dz として読む
+// rit.・accel.・a tempo は音符に付ける（n.tmark）。以前の「小節に付ける」データ（state.tempoMarks）は読み込み時にその小節の最初の音符へ移す
+function normTempoMarks(m){
+  const r = {};
+  if (m && typeof m === 'object') for (const k in m) { const i = Math.floor(+k); if (i >= 0 && TEMPO_MARKS[m[k]]) r[i] = m[k]; }
+  return r;
+}
+state.tempoMarks = normTempoMarks(state.tempoMarks);   // 以前のデータ用。migrateTempoMarks() で音符に移す
+// 大譜表：1段目 = ト音記号（state.notes）、2〜4段目 = へ音記号 or ト音記号（state.lower / st3 / st4）。state.nst = 表示する段の数（1〜4）
+const NOTE_KEYS = ['notes', 'lower', 'st3', 'st4'], MAX_ST = NOTE_KEYS.length;
+NOTE_KEYS.forEach(key => state[key] = Array.isArray(state[key]) ? state[key] : []);
+const LYR_MAX = 6;                    // 歌詞の行数（1番〜6番）
+NOTE_KEYS.map(key => state[key]).forEach(a => a.forEach(n => {
+  if ('lyric' in n || n.lyrics) { const L = normLyrics(n); delete n.lyric; delete n.lyrics; Object.assign(n, L); }
+  if (typeof n.expr === 'string') { n.expr = n.expr.trim().slice(0, 30); if (!n.expr) delete n.expr; } else delete n.expr;
+  if (n.dyn) n.dyn = dynOf(n.dyn);
+  if (n.tmark && !TEMPO_MARKS[n.tmark]) delete n.tmark;
+}));
+delete state.clef;                    // 以前の「全体をへ音記号にする」設定は使わない
+const normClef = v => v === 'treble' ? 'treble' : 'bass';
+// 段の数（以前のデータは「下段 ON」= 2段）と、段ごとの音部記号（以前の lowerClef = 2段目）
+const normNst = d => { const v = Math.round(+d.nst); return v >= 1 && v <= MAX_ST ? v : (d.grand ? 2 : 1); };
+const normClefs = d => { const c = Array.isArray(d.clefs) ? d.clefs : []; return ['treble', normClef(c[1] ?? d.lowerClef), normClef(c[2]), normClef(c[3])]; };
+state.nst = normNst(state);
+state.clefs = normClefs(state);
+delete state.grand; delete state.lowerClef;
+const isBass = k => k > 0 && state.clefs[k] === 'bass';
+const clefName = k => isBass(k) ? 'へ音記号' : 'ト音記号';
+const clefSym = k => isBass(k) ? '𝄢' : '𝄞';
+let staff = 0;                        // 入力先の段（0 = 1段目 〜 3 = 4段目）
+const NOTES = k => state[NOTE_KEYS[k]];
+const ST = () => NOTES(staff);        // 入力先の段の音符
+const staves = () => Array.from({length: state.nst}, (_, k) => k);   // 表示・再生する段
+const staffName = k => state.nst === 2 ? (k ? '下段' : '上段') : `${k + 1}段目`;
+const anyNotes = () => NOTE_KEYS.some(key => state[key].length);
+// へ音記号の段は五線の位置を 12 ステップ上にずらして描く（第5線 = A3）。音の高さ n.s は変えない
+const clefOff = k => isBass(k) ? 12 : 0;
+const pitchRange = () => ({lo: -8 - clefOff(staff), hi: 18 - clefOff(staff)});   // ドラッグ・上下移動の範囲
+// 連桁でつなぐ音符 → {_beam: true, _up: 符幹の向き, _stemEnd: 連桁の外側の y（五線の上端から）}。render のたびに作り直す
+let BEAM = new WeakMap();
+function disp(n, k){                  // 描画用：k 段目の五線上の位置に直した音符（連桁の情報も付ける）
+  const o = clefOff(k), b = BEAM.get(n);
+  if (n.rest) return n;
+  if (!o) return b ? {...n, ...b} : n;
+  return {...n, ...b, s: n.s + o, ...(n.extra ? {extra: n.extra.map(p => ({...p, s: p.s + o}))} : {})};
+}
+const normMPL = v => (Math.round(+v) >= 1 && Math.round(+v) <= 8) ? Math.round(+v) : 4;
+state.mpl = normMPL(state.mpl);       // 1行の小節数（1〜8、標準 4）
+let sel = null;          // 選択中の音符 index（null = 末尾に追加）
+let selByClick = false;  // クリックで選んだか（臨時記号ボタンで既存音符を変更・選択位置から再生）
+let curDur = 4, curDot = false, curTup = 0, kbBase = 0;
+const kbBases = NOTE_KEYS.map((_, k) => isBass(k) ? -14 : 0);   // 段ごとの鍵盤オクターブ（ト音記号 C4〜C6 / へ音記号 C2〜C4）
+const resetKbBases = () => NOTE_KEYS.forEach((_, k) => kbBases[k] = isBass(k) ? -14 : 0);
+let chordMode = false, lastPitch = null;   // 和音モード / 直前に入れた音 {i: 音符index, k: pitchesOf の index}
+let checkMode = false, lastCheck = null;   // 確認モード: 音を鳴らすだけ / 直前に鳴らした音 {s, acc}
+let undoStack = [], redoStack = [];
+let layout = null, geo = null;
+
+function load(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY)); }catch{ return null; } }
+function persist(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function commit(){ undoStack.push(JSON.stringify(state)); if(undoStack.length > 300) undoStack.shift(); redoStack = []; }
+function undo(){ if(!undoStack.length) return; lastTpl = null; fingPos = null; hpEdit = null; voltaEdit = null; redoStack.push(JSON.stringify(state)); state = JSON.parse(undoStack.pop()); sel = null; sync(); }
+function redo(){ if(!redoStack.length) return; lastTpl = null; fingPos = null; hpEdit = null; voltaEdit = null; undoStack.push(JSON.stringify(state)); state = JSON.parse(redoStack.pop()); sel = null; sync(); }
+function sync(){ if (staff >= state.nst) setStaff(0); persist(); render(); updateUI(); }
+// 入力先の段を切り替える（選択は外し、鍵盤のオクターブも段ごとに覚えておく）
+function setStaff(k){
+  if (k === staff) return;
+  if (lyricIdx != null) closeLyric();   // 編集中の歌詞は今の段で確定してから切り替える
+  kbBases[staff] = kbBase; staff = k; kbBase = kbBases[k];
+  sel = null; selByClick = false; lastPitch = null; lastTpl = null; fingPos = null;
+  buildPiano();
+}
+
+// 長さは整数の目盛りで計算（16分音符 = 55440。64分・付点・2〜12連符がすべて割り切れる）
+const TICK = 55440;
+const TUP_DEN = {2:3, 3:2, 4:3, 5:4, 6:4, 7:4, 8:6, 9:8, 10:8, 11:8, 12:8};   // n連符 = 同じ音符 TUP_DEN 個分の長さ
+const TUPS = Object.keys(TUP_DEN).map(Number);
+const len = n => Math.round(TICK * n.dur * (n.dot ? 1.5 : 1) * (n.tup ? TUP_DEN[n.tup] / n.tup : 1));
+const tsMap = () => state.tsMap || (state.tsMap = {});
+function tsAt(m){                                  // m小節目（0始まり）で有効な拍子
+  let t = state.ts, best = 0;
+  for (const k in tsMap()) { const i = +k; if (i <= m && i > best) { best = i; t = tsMap()[k]; } }
+  return t;
+}
+const tempoMap = () => state.tempoMap || (state.tempoMap = {});
+function migrateTempoMarks(){                      // 小節に付いていた rit. などを、その小節の最初の音符に移す
+  const tm = state.tempoMarks;
+  delete state.tempoMarks;
+  if (!tm || !Object.keys(tm).length) return;
+  const L = computeLayout();
+  for (const m in tm) for (const k of staves()) {
+    const i = L.items[k].findIndex(it => it.m === +m);
+    if (i >= 0) { NOTES(k)[i].tmark = tm[m]; break; }
+  }
+}
+function tempoAt(m){                               // m小節目（0始まり）で有効なテンポ
+  let t = state.tempo, best = 0;
+  for (const k in tempoMap()) { const i = +k; if (i <= m && i > best) { best = i; t = tempoMap()[k]; } }
+  return t;
+}
+function tidyTempoMap(){                           // 直前と同じテンポの指定は消す
+  let prev = state.tempo;
+  Object.keys(tempoMap()).map(Number).sort((a, b) => a - b).forEach(k => {
+    if (tempoMap()[k] === prev) delete tempoMap()[k]; else prev = tempoMap()[k];
+  });
+}
+const tsLen = t =>TICK * t.num * 16 / t.den;      // 1小節の長さ（目盛り）
+const tsStr = t => `${t.num}/${t.den}拍子`;
+function fits(i){                                  // 1小節に収まらなければ直前の commit まで戻す
+  const L = computeLayout(), M = L.measures[L.items[staff][i].m];
+  if (len(ST()[i]) <= M.len) return true;
+  state = JSON.parse(undoStack.pop());
+  toast(`この音符は${tsStr(M.ts)}の1小節に収まりません`);
+  return false;
+}
+const midiOf = n => 60 + Math.floor(n.s/7)*12 + SEMI[((n.s%7)+7)%7] + n.acc;
+// 和音：n.s / n.acc が最初の音、n.extra に重ねた音 [{s, acc}]。f は指番号（1〜5）、j は 0 = 最初の音 / 1〜 = extra[j-1]
+const pitchesOf = n => [{s:n.s, acc:n.acc, f:n.f, j:0}, ...(n.extra || []).map((p, k) => ({s:p.s, acc:p.acc, f:p.f, j:k+1}))];
+function previewChord(n){ const c = ac(); pitchesOf(n).forEach(p => tone(midiOf(p), c.currentTime + 0.01, 0.35)); }
+// 和音の並べ方（低い順）：符幹の向き、2度でぶつかる符頭のずらし、臨時記号の列
+function chordLayout(n){
+  const ps = pitchesOf(n).sort((a, b) => a.s - b.s);
+  const lo = ps[0].s, hi = ps[ps.length-1].s, up = n._up ?? (lo + hi < 12);   // 連桁でつないだ音符はまとまりの向き
+  let prev = null;
+  (up ? ps : ps.slice().reverse()).forEach(p => {
+    p.shift = (prev && Math.abs(p.s - prev.s) === 1 && !prev.shift) ? (up ? 12 : -12) : 0;
+    prev = p;
+  });
+  const placed = [];
+  ps.slice().reverse().forEach(p => {
+    if (!p.acc) return;
+    let c = 0;
+    while (placed.some(q => q.col === c && Math.abs(q.s - p.s) < 6)) c++;
+    p.col = c; placed.push(p);
+  });
+  return {ps, lo, hi, up,
+    accCols: placed.length ? Math.max(...placed.map(p => p.col)) + 1 : 0,
+    accCW: placed.some(p => accWide(p.acc)) ? 13 : 10,   // 臨時記号1列の幅
+    leftShift: ps.some(p => p.shift < 0), rightShift: ps.some(p => p.shift > 0)};
+}
+// 臨時記号：0 / ±1 = ♯♭ / ±0.5 = 半♯・半♭（四分音） / ±1.5 = 1.5♯・1.5♭（3/4音）。値は半音いくつ分か
+const ACC_VALS = [0, 1, -1, 0.5, -0.5, 1.5, -1.5];
+const normAcc = a => ACC_VALS.includes(+a) ? +a : Math.sign(+a || 0);
+const ACC_NAME = {'1': '♯', '-1': '♭', '0.5': '半♯', '-0.5': '半♭', '1.5': '1.5♯', '-1.5': '1.5♭'};
+const accName = a => ACC_NAME[a] || '';
+const accWide = a => Math.abs(a) === 1.5;   // 1.5♯・1.5♭ は幅が広い
+// 楽譜の臨時記号（x = 記号の中央, y = 音の高さ）。♯・♭ は文字、四分音の記号は ♯ の線・裏返した ♭ で描く
+function accSVG(a, x, y){
+  const T = (c, tx, flip) => `<text class="acc" x="${tx}" y="${y}" text-anchor="middle" dominant-baseline="central"${flip ? ` transform="matrix(-1 0 0 1 ${2*tx} 0)"` : ''}>${c}</text>`;
+  if (a === 1) return T('♯', x);
+  if (a === -1) return T('♭', x);
+  if (a === -0.5) return T('♭', x, true);                       // 半フラット：左右を裏返した ♭
+  if (a === -1.5) return T('♭', x - 2.25, true) + T('♭', x + 2.25);   // 1.5フラット：裏返した ♭ と ♭ で縦線を共有
+  if (Math.abs(a) !== 0.5 && Math.abs(a) !== 1.5) return '';
+  // 半シャープ：縦線1本の ♯ / 1.5シャープ：縦線3本の ♯
+  const stems = a === 0.5 ? [0] : [-3.3, 0, 3.3], hw = a === 0.5 ? 3.6 : 5.6;
+  let o = stems.map(dx => `<line x1="${x + dx}" y1="${y - 5.5 + (dx > 0 ? -0.6 : dx < 0 ? 0.6 : 0)}" x2="${x + dx}" y2="${y + 8 + (dx > 0 ? -0.6 : dx < 0 ? 0.6 : 0)}" stroke="currentColor" stroke-width="1.1"/>`).join('');
+  [-1.2, 3.8].forEach(c => {
+    const yc = y + c, r = hw * 0.32;   // 右上がり
+    o += `<path d="M${x - hw},${yc + r + 1} L${x + hw},${yc - r + 1} L${x + hw},${yc - r - 1} L${x - hw},${yc + r - 1} Z" fill="currentColor"/>`;
+  });
+  return o;
+}
+function nameOf(s, acc){
+  const d = ((s%7)+7)%7, o = Math.floor(s/7) + 4;
+  return `${LETTERS[d]}${accName(acc)}${o}（${SOLFA[d]}${accName(acc)}）`;
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let toastTimer;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800); }
+
+/* ========== レイアウト ========== */
+const G = 12, H = G/2;                 // 線間, 半線間
+const TOP = 78, SYS_H = 150, STAFF_OFF = 52, MARGIN = 30, CLEF_W = 80, PAD = 5;   // PAD: 小節線の直後の余白（右側は最後の音符の間隔をそのまま使う）
+const LOWER_GAP = 4*G + 90;            // 大譜表：上段の上端から下段の上端まで（間に上段の強弱・歌詞が入る）
+const NW = {16:54, 8:44, 4:36, 2:30, 1:26, 0.5:24, 0.25:23};  // 音価ごとの最小幅
+const FLAGS = {2:1, 1:2, 0.5:3, 0.25:4};                       // 旗 / 休符の鉤の数
+const sysH = () => SYS_H + (state.nst - 1) * LOWER_GAP;   // 1行の高さ
+// 低い音符があると、その行の強弱記号・歌詞を下げる（geo.drop[行][段]）。下げた分だけ下の段・次の行も下へずらす
+const dropOf = (sys, k) => (geo && geo.drop && geo.drop[sys]) ? geo.drop[sys][k] : 0;
+const lyrXOf = (sys, k) => (geo && geo.lyrX && geo.lyrX[sys]) ? geo.lyrX[sys][k] : 0;   // 2行目以降の歌詞の分
+function sysTop(sys){                     // sys 行目の上端（TOP からの距離）
+  const off = geo && geo.sysOff;
+  if (!off) return sys * sysH();
+  if (sys < off.length) return off[sys];
+  return off[off.length - 1] + (sys - off.length + 1) * sysH();
+}
+function sysAtY(y){                       // y の位置の行
+  let k = Math.floor((y - TOP) / sysH());
+  if (geo && geo.sysOff) {
+    const off = geo.sysOff, n = off.length - 1;   // off[n] = 最後の行の下端
+    if (y < TOP) return -1;
+    if (y >= TOP + off[n]) return n;
+    k = 0; while (k + 1 < n && TOP + off[k + 1] <= y) k++;
+  }
+  return k;
+}
+function staffY(sys, k = 0){              // sys 行目・k 段目の五線の上端
+  let y = TOP + sysTop(sys) + STAFF_OFF;
+  for (let j = 0; j < k; j++) y += LOWER_GAP + dropOf(sys, j) + lyrXOf(sys, j);
+  return y;
+}
+const yOf = (s, sy) => sy + (10 - s)*H;      // s=10 → 第5線(F5), s=2 → 第1線(E4)
+
+const REP_W = 16;                        // 反復記号の幅
+const repAt = m => (state.repeats && state.repeats[m]) || {};
+// m 小節目にかかる番括弧 {v0: 始まりの小節, n, len, chainMax: 続けて並んだ番括弧の一番大きい番号}
+function voltaAt(m){
+  const vs = state.voltas || {};
+  const v0 = Object.keys(vs).map(Number).find(i => i <= m && m < i + vs[i].len);
+  if (v0 == null) return null;
+  // 前後にすき間なく続く番括弧をたどる
+  let a = v0, chainMax = vs[v0].n;
+  for (;;) { const p = Object.keys(vs).map(Number).find(i => i + vs[i].len === a); if (p == null) break; a = p; chainMax = Math.max(chainMax, vs[p].n); }
+  for (let b = v0 + vs[v0].len; vs[b]; b += vs[b].len) chainMax = Math.max(chainMax, vs[b].n);
+  return {v0, ...vs[v0], chainMax};
+}
+// 再生する小節の順番（反復記号・番括弧のとおりに）
+function playOrder(n){
+  const ord = [];
+  let m = 0, start = 0, pass = 1, prevV = false, jumped = false;
+  while (m < n && ord.length < n * (MAX_VOLTA + 2) + 8) {
+    const R = repAt(m), V = voltaAt(m);
+    if (!V && prevV && !jumped) { start = m; pass = 1; }   // 番括弧の後は新しいまとまり
+    if (R.start && !jumped) { start = m; pass = 1; }
+    prevV = !!V; jumped = false;
+    if (V && V.n !== pass) { m++; continue; }          // 今回は通らない番括弧
+    ord.push(m);
+    // 𝄇、または次の番括弧が続く番括弧の終わり（𝄇 が無くても戻る）
+    const isEnd = R.end || (V && m === V.v0 + V.len - 1 && V.n < V.chainMax);
+    const total = V ? Math.max(2, V.chainMax) : 2;     // 通る回数
+    if (isEnd && pass < total) { pass++; m = start; jumped = true; continue; }
+    if (isEnd && !V) { start = m + 1; pass = 1; }
+    m++;
+  }
+  return ord;
+}
+
+// 小節割り：拍子は全段共通。各段の音符を小節に詰め、M.st[k] = {notes, t}（t = その段で埋まった長さ）
+function computeLayout(){
+  const measures = [], items = NOTE_KEYS.map(() => []);
+  const ensure = m => {
+    while (measures.length <= m) {
+      const i = measures.length, ts = tsAt(i), p = measures[i-1];
+      const showTs = !!(p && (ts.num !== p.ts.num || ts.den !== p.ts.den));  // 拍子が変わる小節
+      const R = repAt(i);
+      measures.push({ts, len: tsLen(ts), showTs, lead: (showTs ? 26 : 0) + (R.start ? REP_W : 0), trail: R.end ? REP_W : 0,
+                     st: NOTE_KEYS.map(() => ({notes:[], t:0}))});
+    }
+    return measures[m];
+  };
+  ensure(0);
+  staves().forEach(k => {
+    let m = 0;
+    NOTES(k).forEach((n, i) => {
+      let S = ensure(m).st[k];
+      if (S.t > 0 && S.t + len(n) > measures[m].len) S = ensure(++m).st[k];   // 小節をまたぐ音は次の小節へ
+      items[k].push({m, t: S.t});
+      S.notes.push(i); S.t += len(n);
+      if (S.t >= measures[m].len) ensure(++m);
+    });
+  });
+  return {measures, items};
+}
+// k 段目で次に音符が入る小節（最後の音符が小節を埋めていれば次の小節）
+function endMeasure(L, k){
+  const N = NOTES(k), it = L.items[k][N.length - 1];
+  if (!it) return 0;
+  return it.t + len(N[N.length - 1]) >= L.measures[it.m].len ? it.m + 1 : it.m;
+}
+// 符頭の左に要る幅（臨時記号・左にずれた符頭）と右に要る幅
+function accW(n, k){ if (n.rest) return 0; const C = chordLayout(disp(n, k)); return C.accCols*C.accCW + (C.accCW > 10 ? 2 : 0) + (C.leftShift ? 12 : 0); }
+const slotW = (n, k) => Math.max(
+  NW[n.dur] + accW(n, k) + (!n.rest && chordLayout(disp(n, k)).rightShift ? 12 : 0) + (n.dot ? 9 : 0),
+  n.rest ? 0 : lyricW(n) + 10);                       // 歌詞が長ければ間隔を広げる
+// 歌詞の幅の目安（全角 13px / 半角 7.5px）
+const textW = t => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 0xff ? 13 : 7.5), 0);
+const lyricW = n => Math.max(0, ...(n.lyrics || []).map(textW));
+// 歌詞は n.lyrics[行]（0 = 1番 〜 5 = 6番）。以前の n.lyric（1行だけ）は 1番として読む
+const LYR_LH = 18;                     // 歌詞の行の間隔（行数は LYR_MAX）
+const lyrOf = (n, j) => (n.lyrics && n.lyrics[j]) || '';
+const lyrCount = n => n.rest || !n.lyrics ? 0 : n.lyrics.length;   // 最後の歌詞がある行 + 1
+function setLyr(n, j, v){
+  const a = (n.lyrics || []).slice();
+  a[j] = v;
+  for (let k = 0; k < a.length; k++) a[k] = a[k] || '';
+  while (a.length && !a[a.length - 1]) a.pop();
+  if (a.length) n.lyrics = a; else delete n.lyrics;
+}
+function normLyrics(n){                  // 読み込んだ音符の歌詞を n.lyrics にそろえる
+  const src = Array.isArray(n.lyrics) ? n.lyrics : (typeof n.lyric === 'string' ? [n.lyric] : []);
+  const a = src.slice(0, LYR_MAX).map(t => typeof t === 'string' ? t.trim().slice(0, 40) : '');
+  while (a.length && !a[a.length - 1]) a.pop();
+  return a.length ? {lyrics: a} : {};
+}
+let curLyr = 0;                         // 入力する歌詞の行
+const LYRIC_DY = 4*G + 38;   // 五線の上端から歌詞のベースラインまで
+
+// 1小節の中の横位置。上下の段で同じ時刻に始まる音符は同じ列に揃える
+// times: 音符が始まる時刻（目盛り）, left[j]: 列 j の左端, acc[j]: 列 j の符頭の左に要る幅, left[times.length]: 小節の右端
+function measureCols(L, m){
+  const M = L.measures[m], ev = [];
+  staves().forEach(k => M.st[k].notes.forEach(i => {
+    const n = NOTES(k)[i], a = L.items[k][i].t;
+    ev.push({n, k, a, b: a + len(n)});
+  }));
+  const times = [...new Set(ev.map(e => e.a))].sort((x, y) => x - y);
+  const colAt = t => { const j = times.findIndex(x => x >= t); return j < 0 ? times.length : j; };
+  const acc = times.map(() => 0);
+  ev.forEach(e => { const j = colAt(e.a); acc[j] = Math.max(acc[j], accW(e.n, e.k)); });
+  const left = Array(times.length + 1).fill(PAD + M.lead);
+  for (let j = 0; j < times.length; j++) {
+    if (j > 0) left[j] = Math.max(left[j], left[j-1] + 4);
+    ev.forEach(e => {
+      if (e.a !== times[j]) return;
+      const c = colAt(e.b);   // その音符が終わる時刻の列（なければ小節の右端）
+      left[c] = Math.max(left[c], left[j] + acc[j] + slotW(e.n, e.k) - accW(e.n, e.k));
+    });
+  }
+  if (times.length) left[times.length] = Math.max(left[times.length], left[times.length - 1] + 4);
+  const maxT = Math.max(0, ...staves().map(k => M.st[k].t));
+  return {times, acc, left, colAt, maxT, empty: !ev.length};
+}
+
+function computeGeometry(L, W){
+  const avail = W - MARGIN*2 - CLEF_W;
+  const cols = L.measures.map((M, m) => measureCols(L, m));
+  const mws = L.measures.map((M, m) => {
+    const C = cols[m];
+    return Math.max(C.empty ? 80 : 0, C.left[C.times.length] + Math.max(0, M.len - C.maxT) / TICK * 5 + M.trail);
+  });
+  // 1行 = state.mpl 小節で固定。小節数が足りない最後の行は、その割合の長さにして上の行と幅を揃える
+  const mpl = state.mpl, systems = [];
+  for (let m = 0; m < mws.length; m += mpl) systems.push(mws.slice(m, m + mpl).map((_, k) => m + k));
+  const mx = [], mw = [], msys = [], msc = [];
+  let fullSc = null;   // 直前の埋まった行の拡大率（最後の短い行もこれに合わせて小節線を揃える）
+  systems.forEach((ms, k) => {
+    const tot = ms.reduce((a, m) => a + mws[m], 0);
+    const sc = ms.length === mpl ? avail / tot
+             : Math.min(avail / tot, fullSc ?? (avail * ms.length / mpl) / tot);
+    if (ms.length === mpl) fullSc = sc;
+    let x = MARGIN + CLEF_W;
+    ms.forEach(m => { mx[m] = x; mw[m] = mws[m]*sc; msys[m] = k; msc[m] = sc; x += mw[m]; });
+  });
+  const noteX = NOTE_KEYS.map(() => []);   // noteX[k][i]: k 段目 i 番目の音符の符頭の x
+  L.measures.forEach((M, m) => {
+    const C = cols[m];
+    staves().forEach(k => M.st[k].notes.forEach(i => {
+      const j = C.colAt(L.items[k][i].t);
+      noteX[k][i] = mx[m] + (C.left[j] + C.acc[j] + 9)*msc[m];
+    }));
+  });
+  return {W, systems, mx, mw, msys, msc, noteX, cols};
+}
+
+// 入力カーソルの位置（入力先の段）
+function cursorPos(){
+  const L = layout, g = geo;
+  if (sel == null) {
+    const m = endMeasure(L, staff), C = g.cols[m];
+    return {x: g.mx[m] + (C.left[C.colAt(L.measures[m].st[staff].t)] + 2)*g.msc[m], k: g.msys[m]};
+  }
+  const it = L.items[staff][sel], n = ST()[sel];
+  if (it.t + len(n) >= L.measures[it.m].len) { const m = it.m + 1; return {x: g.mx[m] + (PAD + L.measures[m].lead + 2)*g.msc[m], k: g.msys[m]}; }
+  return {x: g.noteX[staff][sel] + 13*g.msc[it.m], k: g.msys[it.m]};
+}
+
+/* ========== 描画 ========== */
+const DYN_DY = 4*G + 22;   // 五線の上端から強弱記号（p・f）のベースラインまで
+// 2段目から下は五線の下に指番号が入るので、強弱記号・歌詞を少し下げる
+const LOW_DROP = 16, dynDY = st => DYN_DY + (st > 0 ? LOW_DROP : 0), lyricDY = st => LYRIC_DY + (st > 0 ? LOW_DROP : 0);
+const stemLen = n => n.dur === 16 ? 0 : 36 + Math.max(0, (FLAGS[n.dur] || 0) - 2)*8;
+// 符幹の先の y（D = disp した音符, C = chordLayout(D)）。連桁でつないだ音符は連桁の外側
+const stemTip = (D, C, sy) => D._stemEnd != null ? sy + D._stemEnd : C.up ? yOf(C.hi, sy) - stemLen(D) : yOf(C.lo, sy) + stemLen(D);
+// 音符のいちばん下の端（五線の上端 sy からの位置）。下向きの符幹・加線・下段の指番号を含む
+function noteBottom(n, st, sy){
+  if (n.rest) return sy + 4*G;
+  const D = disp(n, st), C = chordLayout(D), yl = yOf(C.lo, sy);
+  let b = (C.up || n.dur === 16) ? yl + 6 : stemTip(D, C, sy);
+  const FL = fingLayout(n, st, sy);
+  if (FL && st > 0) b = Math.max(b, FL.edge + 3);
+  return b;
+}
+// 行ごと・段ごとに、強弱記号（と歌詞）をどれだけ下げるか。その行で一番低い音符より下にそろえる
+function computeDrops(){
+  const ks = staves(), nSys = geo.systems.length;
+  const drop = Array.from({length: nSys}, () => NOTE_KEYS.map(() => 0));
+  geo.lyrX = Array.from({length: nSys}, () => NOTE_KEYS.map(() => 0));
+  ks.forEach(st => {
+    const N = NOTES(st), items = layout.items[st];
+    const low = Array(nSys).fill(-Infinity), hasDyn = Array(nSys).fill(false), hasLyr = Array(nSys).fill(false);
+    N.forEach((n, i) => {
+      const it = items[i];
+      if (!it || it.m >= layout.measures.length) return;
+      const k = geo.msys[it.m];
+      low[k] = Math.max(low[k], noteBottom(n, st, 0));
+      if (n.dyn) hasDyn[k] = true;
+      if (lyrCount(n)) { hasLyr[k] = true; geo.lyrX[k][st] = Math.max(geo.lyrX[k][st], (lyrCount(n) - 1) * LYR_LH); }
+      if (n.hairpin) {                     // ヘアピンが通る行すべて
+        const last = items[hairpinEnd(N, i) - 1];
+        if (last) for (let q = k; q <= geo.msys[Math.min(last.m, layout.measures.length - 1)]; q++) hasDyn[q] = true;
+      }
+    });
+    for (let k = 0; k < nSys; k++) {
+      if (low[k] === -Infinity) continue;
+      const need = hasDyn[k] ? low[k] + 16 - dynDY(st) : hasLyr[k] ? low[k] + 16 - lyricDY(st) : 0;
+      drop[k][st] = Math.max(0, Math.ceil(need));
+    }
+  });
+  return drop;
+}
+function exprY(n, st, sy){
+  let y = sy - 10;
+  if (!n.rest) {
+    const D = disp(n, st), C = chordLayout(D), yh = yOf(C.hi, sy), FL = fingLayout(n, st, sy);
+    y = Math.min(y, (C.up ? stemTip(D, C, sy) : yh - 8) - 6);
+    if (FL && st === 0) y = Math.min(y, FL.edge - 4);
+  }
+  return y;
+}
+// 指番号の位置：1段目は音符（符幹）の上、2段目から下は音符の下。高い音の番号ほど上に縦に並べる
+// 戻り値 {ys: [{f, y}], edge: 番号のかたまりの外側の端の y}（番号がなければ null）
+const FING_STEP = 11;
+function fingLayout(n, st, sy){
+  if (n.rest) return null;
+  const D = disp(n, st), C = chordLayout(D), fs = C.ps.filter(p => p.f).map(p => p.f);   // 低い順
+  if (!fs.length) return null;
+  if (st > 0) {
+    const yl = yOf(C.lo, sy), bot = C.up ? yl + 8 : stemTip(D, C, sy);
+    const y0 = Math.max(sy + 4*G + 4, bot + 4) + 10;   // いちばん上の番号のベースライン
+    const ys = fs.slice().reverse().map((f, k) => ({f, y: y0 + k*FING_STEP}));
+    return {ys, edge: ys[ys.length-1].y};
+  }
+  const yh = yOf(C.hi, sy), top = C.up ? stemTip(D, C, sy) : yh - 8;
+  const y0 = Math.min(sy - 5, top - 4);                // いちばん下の番号のベースライン
+  const ys = fs.map((f, k) => ({f, y: y0 - k*FING_STEP}));
+  return {ys, edge: ys[ys.length-1].y - 10};
+}
+// ＜ / ＞（ヘアピン）。段をまたぐ時は段ごとに分けて、開き具合が続くように描く
+function hairpinsSVG(st){            // st 段目のヘアピン
+  const N = NOTES(st), items = layout.items[st], nx = geo.noteX[st];
+  let o = '';
+  N.forEach((n, i) => {
+    if (!n.hairpin) return;
+    const j = hairpinEnd(N, i), last = j - 1;
+    const k0 = geo.msys[items[i].m], k1 = geo.msys[items[last].m];
+    const x0 = nx[i] + (n.dyn ? (n.dyn === 'dz' ? 17 : 12) : -6);   // 同じ音符に p・Dz・f があればその右から
+    let x1 = (j < N.length && N[j].dyn && geo.msys[items[j].m] === k1) ? nx[j] - (N[j].dyn === 'dz' ? 18 : 13) : nx[last] + 16;
+    if (k0 === k1) x1 = Math.max(x1, x0 + 24);
+    const segs = [];
+    for (let k = k0; k <= k1; k++) {
+      const ms = geo.systems[k], endM = ms[ms.length-1];
+      segs.push({k, a: k === k0 ? x0 : geo.mx[ms[0]] + 4, b: k === k1 ? x1 : geo.mx[endM] + geo.mw[endM] - 4});
+    }
+    const total = segs.reduce((s, g) => s + Math.max(1, g.b - g.a), 0), HMAX = 6;
+    const open = d => HMAX * (n.hairpin === '<' ? d / total : 1 - d / total);   // 始点からの距離 d での開き
+    let done = 0;
+    segs.forEach(g => {
+      const y = staffY(g.k, st) + dynDY(st) + dropOf(g.k, st) - 6, ha = open(done), hb = open(done + Math.max(1, g.b - g.a));
+      o += `<path d="M${g.a},${y-ha} L${g.b},${y-hb} M${g.a},${y+ha} L${g.b},${y+hb}" fill="none" stroke="#2b2924" stroke-width="1.3" stroke-linecap="round"/>`;
+      done += Math.max(1, g.b - g.a);
+    });
+  });
+  return o;
+}
+const ln = (x1,y1,x2,y2,cls='',extra='') => `<line ${cls?`class="${cls}"`:''} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${extra}/>`;
+
+function glyph(n, x, sy){
+  let o = glyphBody(n, x, sy);
+  if (n.dot) {
+    // 付点：符頭の右。線上の音は1つ上の間に置く
+    const dx = x + (n.dur === 16 ? 13 : 12);
+    if (n.rest) o += `<circle cx="${dx}" cy="${sy + G*1.5}" r="2.2"/>`;
+    else {
+      const C = chordLayout(n);
+      C.ps.forEach(p => o += `<circle cx="${dx + (C.rightShift ? 12 : 0)}" cy="${p.s % 2 === 0 ? yOf(p.s, sy) - H : yOf(p.s, sy)}" r="2.2"/>`);
+    }
+  }
+  return o;
+}
+function glyphBody(n, x, sy){
+  let o = '';
+  const stroke = 'stroke="currentColor"';
+  if (n.rest) {
+    const d = n.dur;
+    if (d === 16) o += `<rect x="${x-7}" y="${sy+G}" width="14" height="6"/>`;
+    else if (d === 8) o += `<rect x="${x-7}" y="${sy+2*G-6}" width="14" height="6"/>`;
+    else if (d === 4) o += `<path d="M${x-3},${sy+7} l7,9 l-6,7 l7,9 c-6,-3 -10,1 -5,7" fill="none" ${stroke} stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+    else {
+      // 8分〜64分休符：斜めの棒に鉤を h 個
+      const h = FLAGS[d], slope = 0.27;
+      const y0 = sy + G*(h > 2 ? 0.5 : 1.5), Lh = 22 + (h-1)*G;
+      o += `<path d="M${x+5},${y0-2} l${-Lh*slope},${Lh}" fill="none" ${stroke} stroke-width="1.8"/>`;
+      for (let k = 0; k < h; k++) {
+        const hx = x - 3 - k*G*slope, hy = y0 + k*G;
+        o += `<circle cx="${hx}" cy="${hy}" r="2.8"/><path d="M${hx},${hy+2} q5,1 8,-4" fill="none" ${stroke} stroke-width="1.8"/>`;
+      }
+    }
+    return o;
+  }
+  const C = chordLayout(n);
+  const lw = C.leftShift ? -12 : 0, rw = C.rightShift ? 12 : 0;
+  // 加線（いちばん低い音・高い音まで）
+  for (let s = 0; s >= C.lo; s -= 2) o += ln(x-11+lw, yOf(s,sy), x+11+rw, yOf(s,sy), '', `${stroke} stroke-width="1.3"`);
+  for (let s = 12; s <= C.hi; s += 2) o += ln(x-11+lw, yOf(s,sy), x+11+rw, yOf(s,sy), '', `${stroke} stroke-width="1.3"`);
+  // 符頭と臨時記号
+  C.ps.forEach(p => {
+    const hx = x + p.shift, y = yOf(p.s, sy);
+    if (p.acc) o += accSVG(p.acc, x - 15 + lw - p.col*C.accCW - (accWide(p.acc) ? 2 : 0), y);
+    const rot = `transform="rotate(-20 ${hx} ${y})"`;
+    o += n.dur === 16 ? `<ellipse cx="${hx}" cy="${y}" rx="7.4" ry="4.8" fill="none" ${stroke} stroke-width="2.6"/>`
+       : n.dur === 8  ? `<ellipse cx="${hx}" cy="${y}" rx="6.4" ry="4.4" fill="none" ${stroke} stroke-width="1.9" ${rot}/>`
+       :                `<ellipse cx="${hx}" cy="${y}" rx="6.6" ry="4.5" ${rot}/>`;
+  });
+  if (n.dur === 16) return o;
+  if (n._beam) {   // 連桁でつないだ音符：符幹は連桁の外側まで。旗の代わりに連桁を別に描く
+    const sx = C.up ? x + 5.8 : x - 5.8, y0 = C.up ? yOf(C.lo, sy) - 1 : yOf(C.hi, sy) + 1;
+    return o + ln(sx, y0, sx, sy + n._stemEnd, '', `${stroke} stroke-width="1.4"`);
+  }
+  // 符幹：上向きは最低音から、下向きは最高音から
+  const flags = FLAGS[n.dur] || 0, stem = 36 + Math.max(0, flags - 2)*8;   // 旗が多いほど符幹を長く
+  const up = C.up, sx = up ? x + 5.8 : x - 5.8;
+  const yStart = up ? yOf(C.lo, sy) : yOf(C.hi, sy);
+  const y2 = up ? yOf(C.hi, sy) - stem : yOf(C.lo, sy) + stem;
+  o += ln(sx, yStart + (up ? -1 : 1), sx, y2, '', `${stroke} stroke-width="1.4"`);
+  for (let i = 0; i < flags; i++) {
+    o += up
+      ? `<path d="M${sx},${y2+i*8} c1.5,8 12,10 7.5,22 c2.5,-10 -4,-13 -7.5,-13 z"/>`
+      : `<path d="M${sx},${y2-i*8} c1.5,-8 12,-10 7.5,-22 c2.5,10 -4,13 -7.5,13 z"/>`;
+  }
+  return o;
+}
+
+// 連符のまとまり：同じ連符・同じ小節で、最初の音符 TUP_DEN 個分の長さに達するまで（st 段目）
+function tupletGroups(L, st){
+  const groups = []; let g = null;
+  NOTES(st).forEach((n, i) => {
+    if (!n.tup) { g = null; return; }
+    const m = L.items[st][i].m;
+    if (!g || g.tup !== n.tup || g.m !== m || g.acc >= g.target) {
+      g = {tup: n.tup, m, idx: [], acc: 0, target: TICK * n.dur * (n.dot ? 1.5 : 1) * TUP_DEN[n.tup]};
+      groups.push(g);
+    }
+    g.idx.push(i); g.acc += len(n);
+  });
+  return groups;
+}
+// 連桁でつなぐ連符：旗のある音符（8分以下）だけで、休符を含まない 2つ以上のまとまり
+const beamable = (g, st) => g.idx.length >= 2 && g.idx.every(i => { const n = NOTES(st)[i]; return !n.rest && FLAGS[n.dur]; });
+// 1) 向き：まとまりの中で五線の中央（第3線）から一番遠い音で決める（geometry より前。符頭のずらしに効く）
+function beamDirs(){
+  BEAM = new WeakMap();
+  const groups = [];
+  staves().forEach(st => tupletGroups(layout, st).forEach(g => {
+    if (!beamable(g, st) || g.m >= layout.measures.length) return;
+    let lo = Infinity, hi = -Infinity;
+    g.idx.forEach(i => { const C = chordLayout(disp(NOTES(st)[i], st)); lo = Math.min(lo, C.lo); hi = Math.max(hi, C.hi); });
+    const up = lo + hi < 12;
+    g.idx.forEach(i => BEAM.set(NOTES(st)[i], {_beam: true, _up: up}));
+    groups.push({st, g, up});
+  }));
+  return groups;
+}
+// 2) 高さ：最初と最後の音符の自然な符幹の先を結ぶ線（傾きは控えめ）を、どの符幹も短くならないところまでずらす
+const BEAM_W = 5, BEAM_GAP = 8;   // 連桁の太さ, 2本目以降の間隔
+function beamLines(groups){
+  return groups.map(({st, g, up}) => {
+    const sy = 0, N = NOTES(st);   // 高さは五線の上端からの距離で持つ（行の位置は後で決まる）
+    const ps = g.idx.map(i => {
+      const D = disp(N[i], st), C = chordLayout(D), x = geo.noteX[st][i] + (up ? 5.8 : -5.8);
+      const nat = up ? yOf(C.hi, sy) - stemLen(D) : yOf(C.lo, sy) + stemLen(D);
+      return {i, x, nat, flags: FLAGS[N[i].dur]};
+    });
+    const a = ps[0], z = ps[ps.length - 1], dx = Math.max(1, z.x - a.x);
+    const slope = Math.max(-0.12, Math.min(0.12, (z.nat - a.nat) / dx / 2));
+    const off = ps.map(q => q.nat - slope * (q.x - a.x));
+    const b0 = up ? Math.min(...off) : Math.max(...off);
+    const yAt = x => b0 + slope * (x - a.x);
+    ps.forEach(q => BEAM.set(N[q.i], {_beam: true, _up: up, _stemEnd: yAt(q.x)}));
+    return {st, g, up, ps, yAt};
+  });
+}
+function beamSVG(B){
+  const {up, ps} = B, d = up ? 1 : -1;   // 2本目以降は符頭の側へ
+  const sy = staffY(geo.msys[B.g.m], B.st), yAt = x => sy + B.yAt(x);
+  const bar = (x1, x2, lv) => {
+    const y1 = yAt(x1) + d*lv*BEAM_GAP, y2 = yAt(x2) + d*lv*BEAM_GAP;
+    return `<path d="M${x1},${y1} L${x2},${y2} L${x2},${y2 + d*BEAM_W} L${x1},${y1 + d*BEAM_W} Z" fill="#2b2924"/>`;
+  };
+  let o = bar(ps[0].x, ps[ps.length - 1].x, 0);
+  const maxF = Math.max(...ps.map(q => q.flags));
+  for (let lv = 1; lv < maxF; lv++) {
+    for (let k = 0; k < ps.length; k++) {
+      if (ps[k].flags <= lv) continue;
+      let j = k;
+      while (j + 1 < ps.length && ps[j + 1].flags > lv) j++;
+      if (j > k) o += bar(ps[k].x, ps[j].x, lv);                 // 続けてつなぐ
+      else {                                                      // 1つだけなら短い連桁（右の音符のほうへ。最後の音符は左へ）
+        const L = Math.min(11, Math.abs((k + 1 < ps.length ? ps[k + 1].x : ps[k - 1].x) - ps[k].x) / 2);
+        o += k + 1 < ps.length ? bar(ps[k].x, ps[k].x + L, lv) : bar(ps[k].x - L, ps[k].x, lv);
+      }
+      k = j;
+    }
+  }
+  // 数字は連桁の外側
+  const xm = (ps[0].x + ps[ps.length - 1].x) / 2;
+  o += `<text class="tupnum" x="${xm}" y="${yAt(xm) - d*9}" text-anchor="middle" dominant-baseline="central">${B.g.tup}</text>`;
+  return o;
+}
+// へ音記号（2つの点が第4線 = F3 をはさむ）。x, y = 第4線の左端
+const bassClefSVG = (x, y) => `<g class="clef" transform="translate(${x},${y})"><path d="M1.5,-1 C1.5,-8.5 7,-13 13.5,-13 C22.5,-13 27.5,-6.5 27.5,2 C27.5,16 15,28 -1,36 L-1.6,34.6 C11,27 20.5,16.5 20.5,2 C20.5,-6 17.5,-11.2 12.5,-11.2 C8.5,-11.2 5.5,-9 4.8,-5.8 Z"/><circle cx="5" cy="0" r="5"/><circle cx="33" cy="-5.5" r="2.3"/><circle cx="33" cy="5.5" r="2.3"/></g>`;
+// 大譜表の左の波括弧
+function braceSVG(x, y1, y2){
+  const h = y2 - y1, m = (y1 + y2) / 2, w = 8;
+  return `<path d="M${x},${y1} Q${x-w},${y1} ${x-w},${y1+h*0.18} L${x-w},${m-h*0.1} Q${x-w},${m} ${x-w-6},${m} Q${x-w},${m} ${x-w},${m+h*0.1} L${x-w},${y2-h*0.18} Q${x-w},${y2} ${x},${y2}" fill="none" stroke="#2b2924" stroke-width="2.4" stroke-linejoin="round"/>`;
+}
+// 番括弧：1段目の上に、かかる小節の上を横線で囲み、最初に番号。次の番括弧が続くもの・𝄇 で終わるものは右端も下ろす
+function voltasSVG(lastM){
+  let o = '';
+  for (const key in state.voltas || {}) {
+    const v0 = +key, V = voltaAt(v0);
+    if (v0 > lastM) continue;
+    const v1 = Math.min(lastM, v0 + V.len - 1);
+    const closed = repAt(v0 + V.len - 1).end || V.n < V.chainMax;
+    for (let k = geo.msys[v0]; k <= geo.msys[v1]; k++) {
+      const ms = geo.systems[k].filter(m => m >= v0 && m <= v1), a = ms[0], b = ms[ms.length - 1];
+      const top = staffY(k);
+      let y = top - 20;   // 高い音符があればその上
+      layout.measures.slice(a, b + 1).forEach(M => M.st[0].notes.forEach(i => {
+        const n = state.notes[i];
+        if (n.rest) return;
+        const D = disp(n, 0), C = chordLayout(D), yh = yOf(C.hi, top), FL = fingLayout(n, 0, top);
+        y = Math.min(y, (C.up ? stemTip(D, C, top) : yh - 8) - 18, FL ? FL.edge - 8 : Infinity);
+      }));
+      const x0 = geo.mx[a] + (a === v0 ? 3 : 0), x1 = geo.mx[b] + geo.mw[b] - (repAt(b).end ? 6 : 3);
+      const first = a === v0, last = b === v0 + V.len - 1;
+      o += `<path d="M${x0},${first ? y + 14 : y} V${y} H${x1}${last && closed ? ` V${y + 14}` : ''}" fill="none" stroke="#2b2924" stroke-width="1.2"/>`;
+      if (first) o += `<text class="volta" x="${x0 + 5}" y="${y + 13}">${V.n}.</text>`;
+    }
+  }
+  return o;
+}
+// opts.forExport: PNG 用。入力カーソルを描かず、音符が1つもない小節（最後の音符より後ろ）を省く
+function render(opts = {}){
+  const svg = $('score'), paper = $('paper');
+  const W = Math.max(460, paper.clientWidth - 48);
+  layout = computeLayout();
+  if (opts.forExport) {
+    // 音符はすき間なく詰めて入るので、空の小節は最後の音符より後ろにしかない → そこで切る（最低1小節は残す）
+    let last = layout.measures.length - 1;
+    while (last > 0 && staves().every(k => !layout.measures[last].st[k].notes.length)) last--;
+    layout.measures.length = last + 1;
+  }
+  const bgroups = beamDirs();
+  geo = computeGeometry(layout, W);
+  geo.beams = beamLines(bgroups);
+  geo.drop = computeDrops();
+  geo.sysOff = [0];
+  geo.drop.forEach((d, k) => geo.sysOff.push(geo.sysOff[k] + sysH() + staves().reduce((a, st) => a + d[st] + geo.lyrX[k][st], 0)));
+  const ks = staves(), lastK = ks[ks.length - 1];
+  const nSys = geo.systems.length, Ht = TOP + sysTop(nSys) + 10;
+  let o = `<text class="ttl" x="${W/2}" y="46" text-anchor="middle">${esc(state.title || '無題')}</text>`;
+  if (state.lyricist) o += `<text class="credit" x="${MARGIN}" y="72">作詞：${esc(state.lyricist)}</text>`;
+  if (state.composer) o += `<text class="credit" x="${W - MARGIN}" y="72" text-anchor="end">作曲：${esc(state.composer)}</text>`;
+  o += `<text class="tempo-mark" x="${MARGIN+6}" y="${staffY(0)-30}">♩ = ${state.tempo}</text>`;
+  const TM_TEXT_W = 66;   // 「♩ = 120」の幅。同じ小節にテンポ表示があればその右に rit. などを書く
+  const lastM = layout.measures.length - 1;
+  geo.systems.forEach((ms, k) => {
+    const top = staffY(k), bot = staffY(k, lastK) + 4*G;   // 小節線は全段を通して引く
+    const endM = ms[ms.length-1], x1 = geo.mx[endM] + geo.mw[endM];
+    ks.forEach(st => {
+      const sy = staffY(k, st);
+      for (let i = 0; i < 5; i++) o += ln(MARGIN, sy + i*G, x1, sy + i*G, 'staff');
+      o += isBass(st) ? bassClefSVG(MARGIN + 10, sy + G)
+                    : `<text class="clef" x="${MARGIN+4}" y="${sy+3*G+11}" font-size="${G*5.4}">𝄞</text>`;
+      if (k === 0) {
+        o += `<text class="tsig" x="${MARGIN+58}" y="${sy+G}" text-anchor="middle" dominant-baseline="central">${state.ts.num}</text>`;
+        o += `<text class="tsig" x="${MARGIN+58}" y="${sy+3*G}" text-anchor="middle" dominant-baseline="central">${state.ts.den}</text>`;
+      }
+      ms.forEach(m => {
+        const M = layout.measures[m];
+        if (M.showTs) {   // 途中の拍子記号（反復の始まりがあればその右）
+          const tx = geo.mx[m] + (PAD + 13 + (repAt(m).start ? REP_W : 0))*geo.msc[m];
+          o += `<text class="tsig" x="${tx}" y="${sy+G}" text-anchor="middle" dominant-baseline="central">${M.ts.num}</text>`;
+          o += `<text class="tsig" x="${tx}" y="${sy+3*G}" text-anchor="middle" dominant-baseline="central">${M.ts.den}</text>`;
+        }
+      });
+    });
+    o += ln(MARGIN, top, MARGIN, bot, 'bar');
+    if (ks.length > 1) o += braceSVG(MARGIN - 5, top, bot);
+    if (k > 0) o += `<text class="mnum" x="${MARGIN}" y="${top-12}">${ms[0]+1}</text>`;
+    ms.forEach(m => {
+      const tChange = m > 0 && tempoAt(m) !== tempoAt(m - 1);
+      if (tChange)   // 途中のテンポ変更
+        o += `<text class="tempo-mark" x="${geo.mx[m] + 4}" y="${top-30}">♩ = ${tempoAt(m)}</text>`;
+
+      const bx = geo.mx[m] + geo.mw[m], R = repAt(m);
+      const dots = x => ks.map(st => { const sy = staffY(k, st); return `<circle cx="${x}" cy="${sy + 1.5*G}" r="2.3" fill="#2b2924"/><circle cx="${x}" cy="${sy + 2.5*G}" r="2.3" fill="#2b2924"/>`; }).join('');
+      if (R.start) {   // 𝄆（前の小節に 𝄇 があれば太線は共通）
+        const x = geo.mx[m], shared = m > 0 && repAt(m - 1).end && geo.msys[m - 1] === k;
+        if (!shared) o += `<rect x="${x}" y="${top}" width="3.5" height="${bot - top}" fill="#2b2924"/>`;
+        o += ln(x + (shared ? 5 : 7), top, x + (shared ? 5 : 7), bot, 'bar') + dots(x + (shared ? 10 : 12));
+      }
+      if (R.end) {     // 𝄇
+        o += dots(bx - 12) + ln(bx - 7, top, bx - 7, bot, 'bar');
+        o += `<rect x="${bx-3.5}" y="${top}" width="3.5" height="${bot - top}" fill="#2b2924"/>`;
+      } else if (m === lastM) {
+        o += ln(bx-6, top, bx-6, bot, 'bar');
+        o += `<rect x="${bx-3}" y="${top}" width="3.5" height="${bot - top}" fill="#2b2924"/>`;
+      } else o += ln(bx, top, bx, bot, 'bar');
+    });
+  });
+  o += voltasSVG(lastM);
+  // rit.・accel.・a tempo：付けた音符の位置に、テンポ表示と同じ高さで書く（♩ = と重なるときはその右へ）
+  ks.forEach(k => NOTES(k).forEach((n, i) => {
+    const it = layout.items[k][i];
+    if (!n.tmark || !it || it.m > lastM) return;
+    const m = it.m, top = staffY(geo.msys[m]);
+    let tx = geo.noteX[k][i] - 6;
+    if (m === 0) tx = Math.max(tx, MARGIN + 6 + TM_TEXT_W);
+    else if (tempoAt(m) !== tempoAt(m - 1)) tx = Math.max(tx, geo.mx[m] + 4 + TM_TEXT_W);
+    o += `<text class="tmark" x="${tx}" y="${top-30}">${TEMPO_MARKS[n.tmark]}</text>`;
+  }));
+  // 入力カーソル（入力先の段）
+  if (!opts.forExport) {
+    const c = cursorPos(), csy = staffY(c.k, staff);
+    o += ln(c.x, csy - 14, c.x, csy + 4*G + 14, 'cursor');
+    o += `<path class="cursor-tri" d="M${c.x-4},${csy-20} h8 l-4,6 z"/>`;
+  }
+  ks.forEach(st => {
+    // 音符
+    NOTES(st).forEach((n, i) => {
+      const it = layout.items[st][i], sy = staffY(geo.msys[it.m], st), x = geo.noteX[st][i];
+      const on = st === staff && i === sel;
+      const FL = fingLayout(n, st, sy);
+      o += `<g class="note${on?' sel':''}" data-k="${st}" data-n="${i}">${glyph(disp(n, st), x, sy)}`
+         + (FL ? FL.ys.map(q => `<text class="fing" x="${x}" y="${q.y}" text-anchor="middle">${q.f}</text>`).join('') : '')
+         + (n.dyn ? `<text class="dyn" x="${x}" y="${sy + dynDY(st) + dropOf(geo.msys[it.m], st)}" text-anchor="middle">${DYN_TEXT[n.dyn] || n.dyn}</text>` : '')
+         + (n.rest ? '' : (n.lyrics || []).map((t, j) => t ? `<text class="lyric" data-lyric="${i}" data-line="${j}" x="${x}" y="${sy + lyricDY(st) + dropOf(geo.msys[it.m], st) + j*LYR_LH}" text-anchor="middle">${esc(t)}</text>` : '').join(''))
+         + (n.expr ? `<text class="expr" x="${x - 8}" y="${exprY(n, st, sy)}">${esc(n.expr)}</text>` : '')
+         + `<rect class="hit" data-i="${i}" x="${x-11}" y="${sy-36}" width="22" height="${4*G+72}"/></g>`;
+    });
+    o += hairpinsSVG(st);
+    const N = NOTES(st);
+    if (N.some(n => lyrCount(n) > 1)) for (let j = 0; j < LYR_MAX; j++) {
+      const i = N.findIndex(n => !n.rest && lyrOf(n, j));
+      if (i < 0 || !layout.items[st][i] || layout.items[st][i].m > layout.measures.length - 1) continue;
+      const sys = geo.msys[layout.items[st][i].m];
+      o += `<text class="vnum" x="${geo.noteX[st][i] - textW(lyrOf(N[i], j)) / 2 - 4}" y="${staffY(sys, st) + lyricDY(st) + dropOf(sys, st) + j*LYR_LH}" text-anchor="end">${j + 1}.</text>`;
+    }
+    // 連符：8分以下だけのまとまりは連桁でつないで数字、それ以外は括弧と数字
+    geo.beams.filter(B => B.st === st).forEach(B => o += beamSVG(B));
+    tupletGroups(layout, st).forEach(g => {
+      if (geo.beams.some(B => B.st === st && B.g.idx[0] === g.idx[0])) return;
+      if (g.m >= layout.measures.length) return;
+      const sy = staffY(geo.msys[g.m], st), xs = g.idx.map(i => geo.noteX[st][i]);
+      let top = sy - 12;
+      g.idx.forEach(i => {
+        const n = NOTES(st)[i];
+        if (n.rest) return;
+        const D = disp(n, st), C = chordLayout(D), y = yOf(C.hi, sy), FL = fingLayout(n, st, sy);
+        top = Math.min(top, (C.up ? stemTip(D, C, sy) : y - 8) - 10);
+        if (FL && st === 0) top = Math.min(top, FL.edge - 6);   // 上段の指番号のさらに上
+      });
+      const x1 = xs[0] - 7, x2 = xs[xs.length-1] + 9, xm = (x1 + x2) / 2;
+      if (x2 - x1 > 28) o += `<path d="M${x1},${top+5} V${top} H${xm-8} M${xm+8},${top} H${x2} V${top+5}" fill="none" stroke="#2b2924" stroke-width="1.1"/>`;
+      o += `<text class="tupnum" x="${xm}" y="${top}" text-anchor="middle" dominant-baseline="central">${g.tup}</text>`;
+    });
+  });
+  o += '<g id="ghost"></g>';
+  svg.setAttribute('width', W); svg.setAttribute('height', Ht);
+  svg.innerHTML = o;
+  if (lyricIdx != null && ST()[lyricIdx]) placeLyricInput();
+}
+
+/* ========== UI 状態表示 ========== */
+function durIcon(v, rest, dot){
+  const sy = rest ? (v < 1 ? -8 : 4) : -2;   // 32分・64分休符は縦に長いので上へずらす
+  return `<svg width="22" height="50" viewBox="-4 -14 30 68" fill="currentColor">${glyph({s:rest?6:3, acc:0, dur:v, rest, dot}, 10, sy)}</svg>`;
+}
+function buildDurButtons(){
+  const p = curDot ? '付点' : '';
+  $('durs').innerHTML = DURS.map((d, i) =>
+    `<button class="btn icon-btn" data-dur="${d.v}" title="${p}${d.name}">${durIcon(d.v, false, curDot)}</button>`).join('');
+  $('rests').innerHTML = DURS.map((d, i) =>
+    `<button class="btn icon-btn" data-rest="${d.v}" title="${p}${d.name.replace('音符','休符')}を入力">${durIcon(d.v, true, curDot)}</button>`).join('');
+  updateUI();
+}
+const durName = n => (n.tup ? `${n.tup}連 ` : '') + (n.dot ? '付点' : '') +DURS.find(x => x.v === n.dur).name.replace('音符', n.rest ? '休符' : '音符');
+function updateUI(){
+  document.querySelectorAll('#durs [data-dur]').forEach(b => b.classList.toggle('on', +b.dataset.dur === curDur));
+  const ap = accTarget();   // 臨時記号ボタン：対象の音に付いている記号を点灯
+  document.querySelectorAll('#accs [data-acc]').forEach(b => b.classList.toggle('on', !!ap && +b.dataset.acc === (ap.p.acc || 0)));
+  $('dotBtn').classList.toggle('on', curDot);
+  $('checkBtn').classList.toggle('on', checkMode);
+  $('chordBtn').classList.toggle('on', chordMode);
+  document.querySelectorAll('#tpls [data-tpl]').forEach(b => b.classList.toggle('on', b.dataset.tpl === curTpl));
+  const multi = state.nst > 1;
+  $('nstSel').value = state.nst;
+  $('staffBtn').hidden = !multi;
+  $('staffBtn').innerHTML = `入力：<b>${staffName(staff)}</b> ${clefSym(staff)}`;
+  $('lowerClefBtn').hidden = !multi;
+  $('lowerClefBtn').disabled = staff === 0;
+  $('lowerClefBtn').innerHTML = `${staffName(staff)}：<b>${clefName(staff)}</b> <span class="sym">${clefSym(staff)}</span>`;
+  $('staffBtn').classList.toggle('lower', staff > 0);
+  document.body.classList.toggle('checking', checkMode);
+  if (!layout) return;
+  $('undoBtn').disabled = !undoStack.length;
+  $('redoBtn').disabled = !redoStack.length;
+  $('octLabel').textContent = `C${4 + kbBase/7}〜C${6 + kbBase/7}`;
+  if (document.activeElement !== $('title')) $('title').value = state.title;
+  for (const id of ['lyricist', 'composer']) if (document.activeElement !== $(id)) $(id).value = state[id] || '';
+  if (document.activeElement !== $('exprInput')) { const en = ST()[targetIndex()]; $('exprInput').value = (en && en.expr) || ''; }
+  $('lyrLine').value = curLyr;
+  const tm = curMeasure(), tt = tsAt(tm);
+  if (document.activeElement !== $('tempo')) $('tempo').value = tempoAt(tm);
+  $('tempoWhere').textContent = `${tm+1}小節目〜`;
+  const tn = ST()[targetIndex()];   // rit. などのボタン：対象の音符に付いている記号を点灯
+  document.querySelectorAll('#tmarks [data-tm]').forEach(b => b.classList.toggle('on', !!tn && tn.tmark === b.dataset.tm));
+  $('tsNum').value = tt.num; $('tsDen').value = tt.den;
+  $('mplSel').value = state.mpl;
+  $('tsWhere').textContent = `${tm+1}小節目〜`;
+  const n = sel != null ? ST()[sel] : null;
+  document.querySelectorAll('#tups [data-tup]').forEach(b => b.classList.toggle('on', +b.dataset.tup === curTup));
+  const rS = repAt(tm), rE = repAt(repEndMeasure()), vt = voltaAt(tm);   // 反復ボタン：対象の小節に付いている記号を点灯
+  document.querySelectorAll('#reps [data-rep]').forEach(b => b.classList.toggle('on', !!(b.dataset.rep === 'start' ? rS.start : rE.end)));
+  document.querySelectorAll('#reps [data-volta]').forEach(b => b.classList.toggle('on', !!vt && vt.n === +b.dataset.volta));
+  const dn = ST()[targetIndex()];   // 強弱ボタン：対象の音符に付いている記号を点灯
+  document.querySelectorAll('#dyns [data-dyn]').forEach(b => b.classList.toggle('on', !!dn && (dn.dyn === b.dataset.dyn || dn.hairpin === b.dataset.dyn)));
+  const fset = dn && !dn.rest ? pitchesOf(dn).map(p => p.f) : [];   // 指番号ボタン：対象の音符に付いている番号を点灯
+  document.querySelectorAll('#fings [data-fing]').forEach(b => b.classList.toggle('on', fset.includes(+b.dataset.fing)));
+  const d = durName({dur:curDur, dot:curDot, rest:false, tup:curTup});
+  $('status').innerHTML =
+    `<span>入力：<b>${d}</b></span>`
+    + (state.nst > 1 ? `<span>入力先：<b>${staffName(staff)}（${clefName(staff)}）</b></span>` : '')
+    + `<span>${state.nst > 1 ? staves().map(k => `${staffName(k)} <b>${NOTES(k).length}</b> 音`).join(' · ') : `<b>${state.notes.length}</b> 音`} · <b>${layout.measures.length}</b> 小節</span>`
+    + `<span>選択：<b>${n ? (n.rest ? durName(n) : `${pitchesOf(n).sort((a, b) => a.s - b.s).map(p => nameOf(p.s, p.acc)).join('・')} ${durName(n)}`) : 'なし（末尾に追加）'}</b></span>`
+    + (curTpl ? (() => {
+        const ln = lastTpl && lastTpl.k === staff && ST()[lastTpl.i];
+        return `<span style="color:#b98cff"><b style="color:inherit">コード：${tplOf(curTpl).name}（${curTpl}）</b>`
+          + `${ln ? ` · 直前に追加：<b style="color:inherit">${chordName(ln.s, ln.acc, lastTpl.id)}</b>` : '（音を入力すると和音を追加）'}</span>`;
+      })() : '')
+    + (chordMode ? `<span style="color:#b98cff"><b style="color:inherit">和音モード中</b>（Backspaceで最後に重ねた音を削除）</span>` : '')
+    + (checkMode ? `<span style="color:var(--accent2)"><b style="color:inherit">確認モード中</b>${lastCheck ? `：${nameOf(lastCheck.s, lastCheck.acc)}` : ''}</span>` : '')
+    + `<span>自動保存済み</span>`;
+}
+// 𝄇 を付ける小節：選択中の音符の小節、なければ最後に入力した音符の小節
+function repEndMeasure(){
+  if (sel != null) return curMeasure();
+  const it = layout.items[staff][ST().length - 1];
+  return it ? it.m : 0;
+}
+function toggleRepeat(kind){
+  const m = kind === 'end' ? repEndMeasure() : curMeasure();
+  commit();
+  const r = {...repAt(m)};
+  r[kind] = !r[kind];
+  state.repeats = normRepeats({...state.repeats, [m]: r});
+  sync();
+  toast(`${m + 1}小節目${kind === 'start' ? 'の頭' : 'の終わり'}の反復記号（${kind === 'start' ? '𝄆' : '𝄇'}）を${r[kind] ? '付けました' : '外しました'}`);
+}
+// 番括弧。付けた直後（voltaEdit）に後ろの小節で同じボタンを押すと、そこまで伸ばす
+let voltaEdit = null;   // {v0: 始まりの小節, n}
+function toggleVolta(n){
+  const m = curMeasure(), vs = state.voltas, V = voltaAt(m);
+  commit();
+  let msg;
+  if (V && V.v0 === m && V.n === n) { delete vs[m]; voltaEdit = null; msg = `${m + 1}小節目の${n}番括弧を外しました`; }
+  else if (V && V.n === n) { vs[V.v0].len = m - V.v0 + 1; voltaEdit = {v0: V.v0, n}; msg = `${n}番括弧を${V.v0 + 1}〜${m + 1}小節目にしました`; }
+  else if (V && V.v0 === m) { vs[m].n = n; voltaEdit = {v0: m, n}; msg = `${m + 1}小節目を${n}番括弧にしました`; }
+  else if (!V && voltaEdit && voltaEdit.n === n && vs[voltaEdit.v0] && vs[voltaEdit.v0].n === n && voltaEdit.v0 < m
+           && !Object.keys(vs).map(Number).some(i => i > voltaEdit.v0 && i <= m)) {
+    vs[voltaEdit.v0].len = m - voltaEdit.v0 + 1; msg = `${n}番括弧を${voltaEdit.v0 + 1}〜${m + 1}小節目にしました`;
+  } else {
+    if (V) vs[V.v0].len = m - V.v0;          // 別の番号の途中なら、そこで区切る
+    vs[m] = {n, len: 1};
+    voltaEdit = {v0: m, n};
+    msg = `${m + 1}小節目に${n}番括弧を付けました（終わりの小節を選んでもう一度押すと伸びます）`;
+  }
+  state.voltas = normVoltas(vs);
+  sync();
+  toast(msg);
+}
+$('reps').addEventListener('click', e => {
+  const b = e.target.closest('[data-rep],[data-volta]');
+  if (!b) return;
+  if (b.dataset.rep) toggleRepeat(b.dataset.rep); else toggleVolta(+b.dataset.volta);
+});
+// 拍子欄が対象にする小節：選択中の音符の小節、なければ次に入力される小節
+function curMeasure(){
+  const it = sel != null && layout.items[staff][sel];
+  return it ? it.m : endMeasure(layout, staff);
+}
+function toggleChord(){
+  chordMode = !chordMode; lastPitch = null;
+  if (chordMode) curTpl = null;          // 和音モードとコードテンプレートはどちらか一方
+  toast(chordMode ? '和音モード：入力した音を直前の音符に重ねます' : '和音モードを終了しました');
+  updateUI();
+}
+/* ========== 和音テンプレート ==========
+   選んでいる間は、入力した音を根音にしてその種類の和音を新しく追加する
+   iv: 根音からの [音名でいくつ上か（3度 = 2）, 半音いくつ上か] */
+const CHORD_TPLS = [
+  {id:'M',    name:'メジャー',           iv:[[2,4],[4,7]]},
+  {id:'m',    name:'マイナー',           iv:[[2,3],[4,7]]},
+  {id:'7',    name:'セブンス',           iv:[[2,4],[4,7],[6,10]]},
+  {id:'M7',   name:'メジャーセブンス',   iv:[[2,4],[4,7],[6,11]]},
+  {id:'m7',   name:'マイナーセブンス',   iv:[[2,3],[4,7],[6,10]]},
+  {id:'sus4', name:'サスフォー',         iv:[[3,5],[4,7]]},
+  {id:'dim',  name:'ディミニッシュ',     iv:[[2,3],[4,6]]},
+  {id:'aug',  name:'オーギュメント',     iv:[[2,4],[4,8]]},
+];
+let curTpl = null;    // 選んでいるテンプレートの id
+let lastTpl = null;   // 直前にテンプレートで入れた和音 {k: 段, i: 音符index, id}
+let fingPos = null;   // 指番号を続けて付けている音符 {k: 段, i: 音符index, p: 次に付ける音（低い方から何番目か）}
+const tplOf = id => CHORD_TPLS.find(t => t.id === id);
+// 根音 {s, acc} から和音の構成音を作る（ダブルシャープ・ダブルフラットになる音は隣の音名で書く）
+function buildChord(s, acc, id){
+  const root = midiOf({s, acc});
+  return [{s, acc}, ...tplOf(id).iv.map(([d, semi]) => {
+    let ts = s + d, a = root + semi - midiOf({s: ts, acc: 0});
+    if (a > 1)  { ts++; a = root + semi - midiOf({s: ts, acc: 0}); }
+    if (a < -1) { ts--; a = root + semi - midiOf({s: ts, acc: 0}); }
+    return {s: ts, acc: a};
+  })];
+}
+const accMark = accName;
+const chordName = (s, acc, id) => `${LETTERS[((s%7)+7)%7]}${accMark(acc)}${id === 'M' ? '' : id}`;
+function buildTplButtons(){
+  $('tpls').innerHTML = CHORD_TPLS.map(t => {
+    const ex = buildChord(0, 0, t.id).map(p => SOLFA[((p.s%7)+7)%7] + accMark(p.acc)).join('・');
+    return `<button class="btn" data-tpl="${t.id}" title="${t.name}（例：${chordName(0, 0, t.id)} = ${ex}）。選んでから音を入力すると、その音を根音にした和音を追加">${t.id}</button>`;
+  }).join('');
+}
+function setTpl(id){
+  curTpl = curTpl === id ? null : id;   // 同じボタンをもう一度押すと解除
+  lastTpl = null;
+  if (curTpl) { chordMode = false; lastPitch = null; }
+  toast(curTpl ? `コード：${tplOf(curTpl).name}（${curTpl}）— 音を入力するとその音を根音にした和音を追加します` : 'コードテンプレートを解除しました');
+  updateUI();
+}
+const targetIndex = () => sel == null ? ST().length - 1 : sel;   // 和音・臨時記号の対象
+function toggleCheck(){
+  checkMode = !checkMode; lastCheck = null;
+  toast(checkMode ? '確認モード：音を鳴らすだけで入力しません' : '入力モードに戻りました');
+  updateUI();
+}
+/* ========== 編集操作 ========== */
+function insertNote(s, acc = 0, rest = false, dur = curDur){
+  if (checkMode) {                       // 確認モード: 鳴らすだけ
+    if (rest) return;
+    lastCheck = {s, acc};
+    if (curTpl) previewChord({s, acc, extra: buildChord(s, acc, curTpl).slice(1)});   // テンプレート中は和音で鳴らす
+    else previewTone(midiOf({s, acc}));
+    updateUI();
+    return;
+  }
+  if (chordMode && !rest) {              // 和音モード: 直前（選択中）の音符に重ねる
+    const ti = targetIndex(), t = ST()[ti];
+    if (t && !t.rest) {
+      const ps = pitchesOf(t), k = ps.findIndex(p => p.s === s);
+      commit();
+      if (k === 0) t.acc = acc;
+      else if (k > 0) t.extra[k-1].acc = acc;
+      else (t.extra || (t.extra = [])).push({s, acc});
+      lastPitch = {i: ti, k: k >= 0 ? k : ps.length};
+      sel = ti;
+      previewChord(t); sync(); revealSel();
+      return;
+    }
+  }
+  const n = rest ? {s:6, acc:0, dur, rest:true, dot:curDot} : {s, acc, dur, rest:false, dot:curDot};
+  if (curTup) n.tup = curTup;
+  if (curTpl && !rest) n.extra = buildChord(s, acc, curTpl).slice(1);   // コードテンプレート：和音にして追加
+  commit();
+  const at = sel == null ? ST().length : sel + 1;
+  ST().splice(at, 0, n);
+  shiftHairpins(ST(), at, +1);
+  if (!fits(at)) { updateUI(); return; }
+  sel = at; selByClick = false; lastPitch = {i: at, k: 0}; fingPos = null;
+  lastTpl = (curTpl && !rest) ? {k: staff, i: at, id: curTpl} : null;
+  if (!n.rest) previewChord(n);
+  sync(); revealSel();
+}
+function deleteSel(){
+  if (!ST().length) return;
+  lastTpl = null; fingPos = null;
+  if (chordMode) {                       // 和音モード: 最後に重ねた音だけ消す
+    const ti = targetIndex(), t = ST()[ti];
+    if (t && t.extra && t.extra.length) {
+      commit(); t.extra.pop();
+      if (!t.extra.length) delete t.extra;
+      lastPitch = null; sel = ti;
+      previewChord(t); sync();
+      return;
+    }
+  }
+  commit();
+  const i = sel == null ? ST().length - 1 : sel;
+  shiftHairpins(ST(), i, -1);
+  ST().splice(i, 1);
+  sel = ST().length ? (i > 0 ? i - 1 : (sel == null ? null : 0)) : null;
+  if (sel != null && sel >= ST().length) sel = null;
+  sync();
+}
+function shiftPitch(d){
+  const n = sel != null && ST()[sel];
+  if (!n || n.rest) return;
+  commit();
+  const R = pitchRange(), clamp = s => Math.max(R.lo, Math.min(R.hi, s + d));
+  n.s = clamp(n.s); (n.extra || []).forEach(p => p.s = clamp(p.s));
+  previewChord(n); sync();
+}
+// 音価・付点・連符のボタンは「次に入力する音符」の設定だけを変える（選択中の音符は変えない）
+function setDur(v){ curDur = v; updateUI(); }
+function toggleDot(){ curDot = !curDot; buildDurButtons(); }
+function setTup(t){ curTup = t; updateUI(); }
+function setAcc(a){
+  if (!accTarget()) { toast(checkMode ? '先に鍵盤で音を鳴らしてください' : '臨時記号を付ける音符を選んでください'); return; }
+  applyAcc(a);
+}
+function selectNote(i, byClick = true){
+  sel = i; selByClick = byClick;
+  render(); updateUI();
+}
+function revealSel(){
+  const el = sel != null && document.querySelector(`.note[data-k="${staff}"][data-n="${sel}"]`);
+  if (el) el.scrollIntoView({block:'nearest', behavior:'smooth'});
+}
+
+/* ========== マウス（楽譜） ========== */
+const svgEl = $('score');
+let drag = null;
+function svgPoint(e){ const r = svgEl.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; }
+// クリック位置の小節（段の左端より左ならその段の最初、右端より右なら最後の小節）
+function measureAt(p){
+  const k = sysAtY(p.y);
+  if (!geo || k < 0 || k >= geo.systems.length) return null;
+  const ms = geo.systems[k];
+  return ms.find(m => p.x < geo.mx[m] + geo.mw[m]) ?? ms[ms.length-1];
+}
+// クリック位置の段（大譜表で、ある段とその下の段の中間より下なら下の段）
+function staffAt(p){
+  const ks = staves();
+  if (ks.length < 2) return 0;
+  const k = sysAtY(p.y);
+  let st = 0;
+  for (let j = 1; j < ks.length; j++) if (p.y > (staffY(k, j - 1) + 4*G + staffY(k, j)) / 2) st = j;
+  return st;
+}
+// クリックした小節の中で一番近い音符を選択。空の小節なら末尾に入力する状態に。クリックした段を入力先にする
+function selectMeasureAt(p){
+  const m = measureAt(p);
+  if (m == null) return;
+  setStaff(staffAt(p));
+  const idx = layout.measures[m].st[staff].notes, nx = geo.noteX[staff];
+  if (!idx.length) { selectNote(null, false); return; }
+  const i = idx.reduce((a, b) => Math.abs(nx[b] - p.x) < Math.abs(nx[a] - p.x) ? b : a);
+  selectNote(i); revealSel();
+}
+const staffOf = el => +(el.closest('[data-k]')?.dataset.k || 0);   // 音符の要素がどの段か
+
+svgEl.addEventListener('pointerdown', e => {
+  fingPos = null;   // クリックで選び直したら指番号は一番低い音から
+  const ly = e.target.closest('[data-lyric]');
+  if (ly) {   // 歌詞クリックで、その行の歌詞を編集
+    e.preventDefault(); setStaff(staffOf(ly));
+    if (lyricIdx != null) saveLyric();
+    curLyr = +ly.dataset.line || 0; openLyric(+ly.dataset.lyric); return;
+  }
+  const hit = e.target.closest('.hit');
+  const p = svgPoint(e);
+  if (hit) {
+    const i = +hit.dataset.i;
+    setStaff(staffOf(hit));
+    selectNote(i);
+    const n = ST()[i];
+    if (!n.rest) previewChord(n);
+    drag = {i, y0: p.y, orig: pitchesOf(n), d: 0, committed: false};   // 和音はまとめて移動
+    svgEl.setPointerCapture(e.pointerId);
+    return;
+  }
+  selectMeasureAt(p);   // 五線の空いた所をクリック → その小節へ選択を移す
+});
+svgEl.addEventListener('pointermove', e => {
+  const p = svgPoint(e);
+  if (drag) {
+    const n = ST()[drag.i];
+    if (n.rest) return;
+    const ss = drag.orig.map(q => q.s);
+    const R = pitchRange();
+    const d = Math.max(R.lo - Math.min(...ss), Math.min(R.hi - Math.max(...ss), Math.round((drag.y0 - p.y) / H)));
+    if (d !== drag.d) {
+      if (!drag.committed) { commit(); drag.committed = true; }
+      drag.d = d;
+      n.s = drag.orig[0].s + d;
+      (n.extra || []).forEach((q, k) => q.s = drag.orig[k+1].s + d);
+      previewChord(n); render(); updateUI();
+    }
+    return;
+  }
+});
+svgEl.addEventListener('pointerup', () => { if (drag) { drag = null; persist(); } });
+svgEl.addEventListener('pointerleave', () => { const g = $('ghost'); if (g) g.innerHTML = ''; });
+
+/* ========== ピアノ鍵盤 ========== */
+function buildPiano(){
+  const WW = 42, BW = 26;
+  let o = '';
+  for (let i = 0; i < 15; i++) {
+    const s = kbBase + i, d = ((s%7)+7)%7;
+    o += `<div class="wk" data-s="${s}" data-acc="0"><span class="kb">${"ASDFGHJ"[d]}</span>${d===0 ? `C${Math.floor(s/7)+4}` : ''}</div>`;
+  }
+  for (let i = 0; i < 14; i++) {
+    if (![0,1,3,4,5].includes(i % 7)) continue;
+    o += `<div class="bk" data-s="${kbBase+i}" data-acc="1" style="left:${(i+1)*(WW-1) - BW/2}px"></div>`;
+  }
+  $('piano').innerHTML = o;
+}
+function flashKey(s, acc){
+  const el = document.querySelector(`#piano [data-s="${s}"][data-acc="${acc}"]`);
+  if (!el) return;
+  el.classList.add('down'); setTimeout(() => el.classList.remove('down'), 160);
+}
+$('piano').addEventListener('pointerdown', e => {
+  const k = e.target.closest('[data-s]');
+  if (!k) return;
+  insertNote(+k.dataset.s, +k.dataset.acc);
+});
+function setOctave(d){ kbBase = Math.max(-14, Math.min(14, kbBase + d*7)); buildPiano(); updateUI(); }
+
+/* ========== キーボード ==========
+   A S D F G H J: ド〜シ（直前の音と同じオクターブ）
+   +/- : 直前に入れた（選択中の）音を ♯ / ♭ に
+   Space: 再生/停止   Backspace: 削除 */
+const LETTER_STEP = {KeyA:0, KeyS:1, KeyD:2, KeyF:3, KeyG:4, KeyH:5, KeyJ:6};   // A〜J = ド〜シ
+function nearestStep(d){
+  let ref = checkMode && lastCheck ? lastCheck.s : null;
+  if (ref == null && chordMode) {        // 和音モード: 直前に重ねた音に一番近い高さ
+    const ti = targetIndex(), t = ST()[ti];
+    if (t && !t.rest) {
+      const ps = pitchesOf(t);
+      ref = (lastPitch && lastPitch.i === ti && ps[lastPitch.k] ? ps[lastPitch.k] : ps[ps.length-1]).s;
+    }
+  }
+  for (let i = sel == null ? ST().length - 1 : sel; ref == null && i >= 0; i--) {
+    if (!ST()[i].rest) { ref = ST()[i].s; break; }
+  }
+  if (ref == null) return isBass(staff) ? d - 7 : d; // 最初の音は C4〜B4（へ音記号の段なら C3〜B3）
+  return ref - (((ref % 7) + 7) % 7) + d;          // ref と同じオクターブ（ド〜シ）の d
+}
+// K: 直前の音符と同じ長さ（付点・連符も同じ）の休符を入れる
+function insertRestLikePrev(){
+  const p = ST()[targetIndex()];
+  const saved = [curDot, curTup];
+  if (p) { curDot = !!p.dot; curTup = p.tup || 0; }
+  insertNote(6, 0, true, p ? p.dur : curDur);
+  [curDot, curTup] = saved;   // ツールバーの付点・連符の選択は変えない
+}
+// 臨時記号を変える音：確認モードは最後に鳴らした音、それ以外は選択中（無ければ最後）の音符。
+// 和音は直前に重ねた音（テンプレートの和音は根音）。{n: 音符, p: 変える音, i, tpl: テンプレートの和音か}
+function accTarget(){
+  if (checkMode) return lastCheck ? {n: lastCheck, p: lastCheck} : null;
+  const i = targetIndex(), n = ST()[i];
+  if (!n || n.rest) return null;
+  if (lastTpl && lastTpl.k === staff && lastTpl.i === i) return {n, p: n, i, tpl: true};
+  const k = lastPitch && lastPitch.i === i ? lastPitch.k : 0;
+  return {n, p: (k > 0 && n.extra && n.extra[k-1]) || n, i};
+}
+function applyAcc(a){
+  if (checkMode) {
+    if (!lastCheck) return;
+    lastCheck.acc = a;
+    if (curTpl) previewChord({...lastCheck, extra: buildChord(lastCheck.s, a, curTpl).slice(1)});
+    else previewTone(midiOf(lastCheck));
+    flashKey(lastCheck.s, a > 0 ? 1 : 0); updateUI();
+    return;
+  }
+  const T = accTarget();
+  if (!T) return;
+  const {n, p} = T;
+  // テンプレートで入れた直後の和音：根音を ♯/♭ にして和音ごと作り直す（D → D♯ なら Dm → D♯m）
+  if (T.tpl) {
+    if (n.acc !== a) { commit(); n.acc = a; n.extra = buildChord(n.s, a, lastTpl.id).slice(1); sync(); }
+    previewChord(n); flashKey(n.s, a > 0 ? 1 : 0);
+    return;
+  }
+  // 直前に入れた（重ねた）音に適用
+  if (p.acc !== a) { commit(); p.acc = a; sync(); } else updateUI();
+  previewChord(n); flashKey(p.s, a > 0 ? 1 : 0);
+}
+// Shift を単独で押して離したら確認モード切替（Shift+; で + を打つ時などは切り替えない）
+let shiftAlone = false;
+document.addEventListener('keyup', e => {
+  if ((e.key === 'Shift') && shiftAlone && !e.target.matches('input')) toggleCheck();
+  if (e.key === 'Shift') shiftAlone = false;
+});
+window.addEventListener('blur', () => { shiftAlone = false; });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Shift') { if (!e.repeat) shiftAlone = true; return; }
+  shiftAlone = false;
+  if (e.target.matches('input')) { if (e.key === 'Enter') e.target.blur(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code in LETTER_STEP && !e.shiftKey) {
+    e.preventDefault();
+    if (e.repeat) return;
+    const s = nearestStep(LETTER_STEP[e.code]);
+    insertNote(s, 0); flashKey(s, 0);
+    return;
+  }
+  if (e.key === '+' || e.code === 'NumpadAdd') { e.preventDefault(); applyAcc(1); return; }
+  if (e.key === '-' || e.code === 'NumpadSubtract') { e.preventDefault(); applyAcc(-1); return; }
+  const fd = /^(Digit|Numpad)([1-5])$/.exec(e.code);
+  if (fd && !e.shiftKey) { e.preventDefault(); if (!e.repeat) setFinger(+fd[2]); return; }
+  if (e.code === 'KeyK' && !e.shiftKey) { e.preventDefault(); if (!e.repeat) insertRestLikePrev(); return; }
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); return; }
+  if (e.code === 'Backspace') { e.preventDefault(); deleteSel(); return; }
+});
+
+/* ========== ツールバー ========== */
+$('durs').addEventListener('click', e => { const b = e.target.closest('[data-dur]'); if (b) setDur(+b.dataset.dur); });
+document.querySelectorAll('#accs [data-acc]').forEach(b => {
+  const a = +b.dataset.acc;
+  if (a % 1) b.innerHTML = `<svg width="22" height="26" viewBox="-11 -12 22 26" fill="currentColor" style="font-size:19px;overflow:visible">${accSVG(a, 0, 0)}</svg>`;
+});
+$('accs').addEventListener('click', e => { const b = e.target.closest('[data-acc]'); if (b) setAcc(+b.dataset.acc); });
+$('rests').addEventListener('click', e => { const b = e.target.closest('[data-rest]'); if (b) insertNote(6, 0, true, +b.dataset.rest); });
+$('dotBtn').onclick = toggleDot;
+$('tups').addEventListener('click', e => { const b = e.target.closest('[data-tup]'); if (b) setTup(+b.dataset.tup); });
+$('checkBtn').onclick = toggleCheck;
+$('chordBtn').onclick = toggleChord;
+$('tpls').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) setTpl(b.dataset.tpl); });
+// 段の数（1〜4）。減らしても隠れた段の音符は消さずに残す
+// 音符がまだない段の音部記号は、段の数に合わせる（2段 = ト・ヘ、3段 = ト・ト・ヘ、4段 = ト・ト・ヘ・ヘ）
+const DEF_CLEFS = {2: ['treble', 'bass'], 3: ['treble', 'treble', 'bass'], 4: ['treble', 'treble', 'bass', 'bass']};
+function setNst(v){
+  v = Math.max(1, Math.min(MAX_ST, Math.round(+v) || 1));
+  const prev = state.nst;
+  if (v === prev) return;
+  commit();
+  state.nst = v;
+  (DEF_CLEFS[v] || []).forEach((c, k) => {
+    if (k === 0 || NOTES(k).length || state.clefs[k] === c) return;
+    state.clefs[k] = c;
+    kbBases[k] = isBass(k) ? -14 : 0;     // 鍵盤もその記号の音域に
+    if (k === staff) kbBase = kbBases[k];
+  });
+  if (v > prev) setStaff(prev);           // 増やしたら、すぐ新しい段に入力できるように
+  buildPiano();
+  sync();
+  const hidden = NOTE_KEYS.slice(v).some(key => state[key].length);
+  toast(`${v}段にしました` + (v > prev ? `（${staffName(prev)}に入力します）` : hidden ? '（隠した段の音符は残っています）' : ''));
+}
+$('nstSel').onchange = e => { setNst(e.target.value); e.target.blur(); };
+// 入力先の段（2段目以降）の音部記号を へ音記号 ⇄ ト音記号（曲全体）。音の高さ n.s はそのままで、五線上の位置だけ変わる
+function toggleLowerClef(){
+  if (staff === 0) return;                // 1段目はト音記号で固定
+  commit();
+  state.clefs[staff] = isBass(staff) ? 'treble' : 'bass';
+  kbBase = kbBases[staff] = isBass(staff) ? -14 : 0;   // 鍵盤もその記号の音域に
+  buildPiano();
+  sync();
+  toast(`${staffName(staff)}を${clefName(staff)}にしました`);
+}
+$('lowerClefBtn').onclick = toggleLowerClef;
+$('staffBtn').onclick = () => { setStaff((staff + 1) % state.nst); render(); updateUI(); };
+$('undoBtn').onclick = undo;
+$('redoBtn').onclick = redo;
+$('delBtn').onclick = deleteSel;
+$('octDown').onclick = () => setOctave(-1);
+$('octUp').onclick = () => setOctave(1);
+$('title').addEventListener('input', e => { state.title = e.target.value; persist(); render(); });
+$('title').addEventListener('focus', () => commit());
+for (const id of ['lyricist', 'composer']) {
+  $(id).addEventListener('input', e => { state[id] = e.target.value; persist(); render(); });
+  $(id).addEventListener('focus', () => commit());
+}
+$('tsNum').innerHTML = Array.from({length:16}, (_, i) => `<option value="${i+1}">${i+1}</option>`).join('');
+$('tsDen').innerHTML = TS_DENS.map(d => `<option value="${d}">${d}</option>`).join('');
+function changeTS(){
+  const m = curMeasure(), t = normTS({num: $('tsNum').value, den: $('tsDen').value});
+  commit();
+  if (m === 0) state.ts = t;                          // 1小節目 = 曲頭の拍子
+  else {
+    const prev = tsAt(m - 1);
+    if (prev.num === t.num && prev.den === t.den) delete tsMap()[m];  // 前と同じなら変更を取り消し
+    else tsMap()[m] = t;
+  }
+  const L = computeLayout();
+  const over = staves().reduce((a, k) => a + NOTES(k).filter((n, i) => len(n) > L.measures[L.items[k][i].m].len).length, 0);
+  sync();
+  toast(`${m+1}小節目から${tsStr(t)}に変更` + (over ? `（1小節より長い音符が ${over} 個あります）` : ''));
+}
+$('tsNum').addEventListener('change', changeTS);
+$('tsDen').addEventListener('change', changeTS);
+$('mplSel').innerHTML = Array.from({length:8}, (_, i) => `<option value="${i+1}">${i+1}</option>`).join('');
+$('mplSel').addEventListener('change', e => { commit(); state.mpl = normMPL(e.target.value); sync(); });
+$('tempo').addEventListener('change', e => {
+  const m = curMeasure(), v = clampTempo(e.target.value);
+  commit();
+  if (m === 0) state.tempo = v;                       // 1小節目 = 曲頭のテンポ
+  else tempoMap()[m] = v;
+  tidyTempoMap(); sync();
+  toast(`${m+1}小節目からテンポを ♩ = ${v} に変更`);
+});
+// rit.・accel.・a tempo：選択中の音符（未選択なら最後の音符）に付け外し。その音符の位置から効く
+function toggleTempoMark(v){
+  const i = targetIndex(), n = ST()[i];
+  if (!n) { toast('先に音符を入力してください'); return; }
+  commit();
+  const on = n.tmark !== v;
+  if (on) n.tmark = v; else delete n.tmark;
+  sel = i; sync();
+  const what = {rit: 'rit.（だんだん遅く）', accel: 'accel.（だんだん速く）', atempo: 'a tempo（もとの速さで）'}[v];
+  toast(on ? `この音符から ${what}` + (v === 'atempo' ? ' にしました' : '：次の a tempo・テンポ変更まで') : `${TEMPO_MARKS[v]} を外しました`);
+}
+$('tmarks').addEventListener('click', e => { const b = e.target.closest('[data-tm]'); if (b) toggleTempoMark(b.dataset.tm); });
+/* ========== 音源 ========== */
+let actx = null, master = null;
+function ac(){
+  if (!actx) {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain(); master.gain.value = 0.55;
+    // 音割れ防止だけの軽いコンプレッサー（強くかけると p と f の差がつぶれる）
+    const comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 3;
+    master.connect(comp).connect(actx.destination);
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+// vel: 強さ（1 = f）。音量に加えて、強いほど明るい音色にする
+function tone(midi, start, dur, dest, vel = DEFAULT_LEVEL){
+  const c = ac(), f = 440 * 2 ** ((midi - 69) / 12);
+  const g = c.createGain(), lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(Math.min(f*(4 + 8*vel), 12000), start);
+  lp.frequency.exponentialRampToValueAtTime(Math.max(f*2.5, 700), start + 0.6);
+  const o1 = c.createOscillator(); o1.type = 'triangle'; o1.frequency.value = f;
+  const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = f*2;
+  const g2 = c.createGain(); g2.gain.value = 0.28;
+  o1.connect(g); o2.connect(g2).connect(g); g.connect(lp).connect(dest || master);
+  const decay = Math.min(0.3, dur*0.9), end = start + dur;
+  g.gain.setValueAtTime(0, start);
+  g.gain.linearRampToValueAtTime(0.55*vel, start + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.22*vel, start + decay);
+  g.gain.setTargetAtTime(0, end, 0.07);
+  o1.start(start); o2.start(start); o1.stop(end + 0.5); o2.stop(end + 0.5);
+}
+function previewTone(midi){ const c = ac(); tone(midi, c.currentTime + 0.01, 0.35); }
+
+/* ========== 強弱 ========== */
+// 強さ：記号なし・Dz = 普通、p = 弱く、f = 強く（1 が最大）
+const DEFAULT_LEVEL = 0.62;
+const DYN_LEVEL = {p: 0.35, dz: DEFAULT_LEVEL, f: 1.0};   // Dz = 記号なしと同じ普通の強さ（このアプリ独自の記号）
+const clampLevel = v => Math.max(0.2, Math.min(1, v));
+// ＜ / ＞ の範囲：付けた音符から hpLen 個（付けた時はその小節の終わりまで）。途中に p・f・＜・＞ があればその手前まで
+function measureEnd(N, i, L = layout){  // i 番目の音符の小節の、最後の音符の次の index
+  const items = L && L.items[NOTE_KEYS.findIndex(key => state[key] === N)];
+  if (!items || !items[i]) return i + 1;
+  let j = i + 1;
+  while (j < N.length && items[j] && items[j].m === items[i].m) j++;
+  return j;
+}
+function hairpinEnd(N, i){             // N: その段の音符
+  const lim = N[i].hpLen ? Math.min(N.length, i + N[i].hpLen) : measureEnd(N, i);
+  let j = i + 1;
+  while (j < lim && !N[j].dyn && !N[j].hairpin) j++;
+  return j;   // 範囲は i 〜 j-1
+}
+let hpEdit = null;   // 最後に付けた（伸ばした）＜＞ {k: 段, i: 始まりの音符index}。次に同じボタンを押すとその終わりを変える
+// 音符の追加（d = +1、at に追加した後）・削除（d = -1、at を消す前）で、範囲の中ならヘアピンの長さを合わせる
+function shiftHairpins(N, at, d){
+  N.forEach((h, i) => { if (h.hairpin && h.hpLen && i < at && at < i + h.hpLen) h.hpLen = Math.max(1, h.hpLen + d); });
+  if (hpEdit && hpEdit.k === staff) {
+    if (d < 0 && hpEdit.i === at) hpEdit = null;
+    else if (hpEdit.i >= at + (d < 0 ? 1 : 0)) hpEdit.i += d;
+  }
+}
+// 各音符の強さ。＜ / ＞ は行き先の p・f へ（無ければ一段階）時間に沿って少しずつ変える
+function noteLevels(N){                // N: その段の音符（強弱は段ごと）
+  const out = [], pos = [0];
+  N.forEach((n, i) => pos.push(pos[i] + len(n)));
+  let cur = DEFAULT_LEVEL, hp = null;
+  N.forEach((n, i) => {
+    if (n.dyn) { cur = DYN_LEVEL[n.dyn]; hp = null; }
+    if (n.hairpin) {
+      const j = hairpinEnd(N, i);
+      const to = (j < N.length && N[j].dyn) ? DYN_LEVEL[N[j].dyn]
+               : clampLevel(n.hairpin === '<' ? cur * 1.6 : cur * 0.55);
+      hp = {from: cur, to, t0: pos[i], t1: pos[j], last: j - 1};
+    }
+    if (hp) {
+      const mid = pos[i] + len(n) / 2;   // 音符の真ん中の時点の強さ
+      out[i] = hp.from + (hp.to - hp.from) * Math.min(1, (mid - hp.t0) / Math.max(1, hp.t1 - hp.t0));
+      if (i === hp.last) { cur = hp.to; hp = null; }   // 範囲の後はその強さを保つ
+    } else out[i] = cur;
+  });
+  return out;
+}
+// ツールバー：選択中（なければ最後）の音符に付け外し。同じものをもう一度押すと外す
+function toggleDyn(v){
+  const i = targetIndex(), n = ST()[i];
+  if (!n) { toast('先に音符を入力してください'); return; }
+  const names = {p:'p（弱く）', dz:'Dz（普通の強さ）', f:'f（強く）', '<':'クレッシェンド', '>':'デクレッシェンド'};
+  if (v === '<' || v === '>') { toggleHairpin(v, i, names[v]); return; }
+  commit();
+  const on = n.dyn !== v;
+  if (on) n.dyn = v; else delete n.dyn;
+  sel = i; sync();
+  toast(`${names[v]}を${on ? '付けました' : '外しました'}`);
+}
+// ＜ / ＞：付けた直後（または伸ばした直後）に後ろの音符を選んで同じボタンを押すと、終わりをその音符にする
+function toggleHairpin(v, i, name){
+  const N = ST(), n = N[i];
+  let h = i - 1;                                      // 選んだ音符より前で一番近い強弱記号
+  while (h >= 0 && !N[h].dyn && !N[h].hairpin) h--;
+  const startOk = h >= 0 && N[h].hairpin === v && !n.hairpin;
+  const inside = startOk && i < hairpinEnd(N, h);   // 今の範囲の中なら縮める
+  const pending = startOk && hpEdit && hpEdit.k === staff && hpEdit.i === h;
+  commit();
+  if (inside || pending) {
+    N[h].hpLen = i - h + 1;
+    hpEdit = {k: staff, i: h};
+    sel = i; sync();
+    toast(`${name}の終わりをこの音符にしました`);
+    return;
+  }
+  if (n.hairpin === v) {
+    delete n.hairpin; delete n.hpLen;
+    if (hpEdit && hpEdit.k === staff && hpEdit.i === i) hpEdit = null;
+    sel = i; sync(); toast(`${name}を外しました`);
+    return;
+  }
+  if (!n.hairpin) n.hpLen = measureEnd(N, i, computeLayout()) - i;   // 最初はその小節の終わりまで
+  n.hairpin = v;
+  hpEdit = {k: staff, i};
+  sel = i; sync();
+  toast(`${name}を付けました（終わりにしたい音符を選んでもう一度押すと、そこまで伸ばせます）`);
+}
+$('dyns').addEventListener('click', e => { const b = e.target.closest('[data-dyn]'); if (b) toggleDyn(b.dataset.dyn); });
+// 指番号（1〜5）：選択中（直前）の音符に付ける。和音は続けて押すと低い音から順に。同じ番号をもう一度で外す
+function setFinger(v){
+  const i = targetIndex(), n = ST()[i];
+  if (!n || n.rest) { toast('指番号を付ける音符を選んでください'); return; }
+  const ps = pitchesOf(n).sort((a, b) => a.s - b.s);
+  const p = fingPos && fingPos.k === staff && fingPos.i === i ? fingPos.p % ps.length : 0;
+  const tgt = ps[p].j === 0 ? n : n.extra[ps[p].j - 1];
+  const on = tgt.f !== v;
+  // 同じ和音の中で同じ指番号は使えない（その音はそのまま、次に押す番号もこの音に付く）
+  const dup = on && ps.find(q => q !== ps[p] && q.f === v);
+  if (dup) { toast(`指番号 ${v} はこの和音の ${nameOf(dup.s, dup.acc)} に付いています（同じ和音に同じ番号は付けられません）`); return; }
+  commit();
+  if (on) tgt.f = v; else delete tgt.f;
+  sel = i; sync();
+  fingPos = {k: staff, i, p: p + 1};
+  toast(`${nameOf(tgt.s, tgt.acc)} に指番号 ${v} を${on ? '付けました' : '外しました'}`
+      + (ps.length > 1 ? (p + 1 < ps.length ? '（次は1つ上の音）' : '（次は一番下の音）') : ''));
+}
+$('fings').addEventListener('click', e => { const b = e.target.closest('[data-fing]'); if (b) setFinger(+b.dataset.fing); });
+
+/* ========== 再生 ========== */
+let playing = null;
+function togglePlay(){ playing ? stopPlay() : startPlay(); }
+// 再生の時刻表：小節と小節内の位置 → 秒。
+// rit.・accel. は付けた音符の位置から、次の a tempo・テンポ変更・rit./accel.（無ければ曲の最後）まで
+// 速さを少しずつ変える（rit. は終わりで 2/3、accel. は 1.5 倍。続けて付けるとそこからさらに変える）
+const RIT_TO = 2/3, ACCEL_TO = 1.5;
+// ord: 再生する小節の順番（反復で同じ小節が何度も出てくる）。時刻は ord の q 番目 = 小節 ord[q] として数える
+function timeline(L, ks, ord = L.measures.map((_, m) => m)){
+  const K = 60 / 4 / TICK;                                   // ♩ = 1 のときの 1目盛りの秒数
+  const n = ord.length;
+  const mt = ord.map(m => Math.max(...ks.map(k => L.measures[m].st[k].t)));   // 小節の長さ（どの段も足りない部分では待たない）
+  const S = [0];                                             // 各小節の頭の位置（曲の頭からの目盛り）
+  mt.forEach((t, q) => S.push(S[q] + t));
+  const total = S[n];
+  // 速さが変わる点：テンポ変更（小節の頭）・反復で戻ったところと、音符に付いた rit.・accel.・a tempo
+  const ev = [], marks = {};
+  ks.forEach(k => NOTES(k).forEach((nt, i) => {
+    const it = L.items[k][i];
+    if (nt.tmark && it) (marks[it.m] = marks[it.m] || []).push({t: it.t, type: nt.tmark});
+  }));
+  ord.forEach((m, q) => {
+    if (q > 0 && (tempoMap()[m] || ord[q - 1] + 1 !== m)) ev.push({P: S[q], type: 'tempo'});
+    (marks[m] || []).forEach(e => ev.push({P: S[q] + e.t, type: e.type}));
+  });
+  const order = {tempo: 0, atempo: 1, rit: 2, accel: 2};
+  ev.sort((a, b) => a.P - b.P || order[a.type] - order[b.type]);
+  // 速さの倍率の区間 [p0, p1) で a → b に直線で変わる
+  const segs = [];
+  let cur = 1, pos = 0;
+  ev.forEach((e, j) => {
+    if (e.P > pos) { segs.push({p0: pos, p1: e.P, a: cur, b: cur}); pos = e.P; }
+    if (e.type === 'tempo' || e.type === 'atempo') cur = 1;
+    else {
+      let q = j + 1;
+      while (q < ev.length && ev[q].P <= e.P) q++;
+      const p1 = q < ev.length ? ev[q].P : total, to = cur * (e.type === 'rit' ? RIT_TO : ACCEL_TO);
+      if (p1 > e.P) { segs.push({p0: e.P, p1, a: cur, b: to}); pos = p1; }
+      cur = to;
+    }
+  });
+  if (pos < total || !segs.length) segs.push({p0: pos, p1: Math.max(pos, total), a: cur, b: cur});
+  const mulAt = (g, p) => g.p1 > g.p0 ? g.a + (g.b - g.a) * (p - g.p0) / (g.p1 - g.p0) : g.a;
+  // 区切り（小節の頭と速さの区間の境目）ごとの時刻を先に計算しておく
+  const cuts = [...new Set([...S, ...segs.map(g => g.p0), ...segs.map(g => g.p1)])].sort((a, b) => a - b);
+  const measureAt = p => { let m = 0; while (m < n - 1 && S[m + 1] <= p) m++; return m; };
+  const segAt = p => segs.find(g => p >= g.p0 && p < g.p1) || segs[segs.length - 1];
+  const piece = (p0, p) => {                                 // p0（区切り）から p までの秒数
+    if (p <= p0) return 0;
+    const T = tempoAt(ord[measureAt(p0)] ?? 0), g = segAt(p0), m0 = mulAt(g, p0);
+    const sl = g.p1 > g.p0 ? (g.b - g.a) / (g.p1 - g.p0) : 0;
+    if (Math.abs(sl) < 1e-12) return (p - p0) * K / (T * m0);
+    return K / (T * sl) * Math.log((m0 + sl * (p - p0)) / m0);
+  };
+  const cumT = [0];
+  for (let c = 1; c < cuts.length; c++) cumT.push(cumT[c - 1] + piece(cuts[c - 1], cuts[c]));
+  const secAt = p => {
+    let c = 0;
+    while (c + 1 < cuts.length && cuts[c + 1] <= p) c++;
+    return cumT[c] + piece(cuts[c], p);
+  };
+  const mStart = S.map(secAt);
+  return {mStart, sec: (q, x) => secAt(S[q] + x)};          // q = 再生順の何番目の小節か
+}
+function startPlay(fromStart = false){
+  const ks = staves();
+  if (!ks.some(k => NOTES(k).length)) { toast('音符がありません'); return; }
+  const c = ac(), bus = c.createGain(); bus.connect(master);
+  const t0 = c.currentTime + 0.1;
+  const L = computeLayout();
+  const ord = playOrder(L.measures.length);                           // 反復記号・番括弧のとおりの小節の順番
+  const TL = timeline(L, ks, ord);                                     // テンポ・rit.・accel. から決めた時刻
+  // クリック選択中ならその音符の時刻から（最初にその小節を通るところ。ほかの段もその時刻以降の音符を鳴らす）
+  let tFrom = 0;
+  if (!fromStart && selByClick && sel != null && ST()[sel]) {
+    const it = L.items[staff][sel], q = ord.indexOf(it.m);
+    if (q >= 0) tFrom = TL.sec(q, it.t);
+  }
+  const events = [];
+  ks.forEach(k => {
+    const N = NOTES(k), levels = noteLevels(N);                       // 強弱記号から決めた各音符の強さ（段ごと）
+    ord.forEach((m, q) => L.measures[m].st[k].notes.forEach(i => {
+      const n = N[i], it = L.items[k][i], st = TL.sec(q, it.t) - tFrom, du = TL.sec(q, it.t + len(n)) - TL.sec(q, it.t);
+      if (st < -1e-6) return;
+      events.push({k, i, st, du});
+      if (!n.rest) pitchesOf(n).forEach(p => tone(midiOf(p), t0 + st, du*0.95, bus, levels[i]));
+    }));
+  });
+  const total = Math.max(0, ...events.map(e => e.st + e.du));
+  // メトロノームの拍：各小節の拍子の 1拍（1/den 音符）ごと。小節の頭は強拍
+  const beats = [];
+  ord.forEach((m, q) => {
+    const M = L.measures[m], mt = Math.max(...ks.map(k => M.st[k].t)), bt = TICK * 16 / M.ts.den;
+    for (let b = 0; b * bt < mt - 1e-6; b++) {
+      const t = TL.sec(q, b * bt) - tFrom;
+      if (t > -1e-6) beats.push({t, accent: b === 0});
+    }
+  });
+  stopSolo();
+  playing = {bus, t0, events, total, cur: null, raf: 0, beats, clicks: null};
+  if (metroOn) scheduleClicks();
+  $('play').textContent = '■ 停止'; $('play').classList.add('playing');
+  const tick = () => {
+    if (!playing) return;
+    const now = c.currentTime - playing.t0;
+    if (now > playing.total + 0.15) { stopPlay(); return; }
+    const act = playing.events.filter(e => now >= e.st && now < e.st + e.du);   // 今鳴っている音符（上下の段）
+    const key = act.map(e => `${e.k}:${e.i}`).join(',');
+    if (key !== playing.cur) {
+      document.querySelectorAll('.note.play').forEach(el => el.classList.remove('play'));
+      const els = act.flatMap(e => [...document.querySelectorAll(`.note[data-k="${e.k}"][data-n="${e.i}"]`)]);
+      els.forEach(el => el.classList.add('play'));
+      if (els.length) els[0].scrollIntoView({block:'nearest', behavior:'smooth'});
+      playing.cur = key;
+    }
+    playing.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+function stopPlay(){
+  if (!playing) return;
+  cancelAnimationFrame(playing.raf);
+  fadeOut(playing.bus);
+  if (playing.clicks) fadeOut(playing.clicks);
+  playing = null;
+  document.querySelectorAll('.note.play').forEach(el => el.classList.remove('play'));
+  $('play').textContent = '▶ 再生'; $('play').classList.remove('playing');
+}
+$('play').onclick = togglePlay;
+$('playStart').onclick = () => { stopPlay(); startPlay(true); };
+function fadeOut(bus){ bus.gain.setTargetAtTime(0, ac().currentTime, 0.02); setTimeout(() => bus.disconnect(), 300); }
+
+/* ========== メトロノーム ==========
+   metroOn: 再生中に鳴らすか（楽譜とは別の設定として保存）。solo: 単体で鳴らしている間の状態 */
+const METRO_KEY = 'scoreStudio.metro';
+let metroOn = localStorage.getItem(METRO_KEY) === '1';
+let solo = null;   // {timer, next: 次の拍の時刻, beat: 小節内の何拍目か, bus}
+function clickSound(t, accent, dest){
+  const c = ac(), o = c.createOscillator(), g = c.createGain();
+  o.type = 'triangle'; o.frequency.value = accent ? 1760 : 1175;   // 1拍目は高い音
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(accent ? 0.6 : 0.38, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+  o.connect(g).connect(dest); o.start(t); o.stop(t + 0.09);
+}
+// 再生中：今より後の拍のクリックをまとめて予約（途中で ON にしてもそこから鳴る）
+function scheduleClicks(){
+  if (!playing || playing.clicks) return;
+  const c = ac(), now = c.currentTime - playing.t0, bus = c.createGain();
+  bus.connect(master);
+  playing.beats.forEach(b => { if (b.t >= now) clickSound(playing.t0 + b.t, b.accent, bus); });
+  playing.clicks = bus;
+}
+function toggleMetro(){
+  metroOn = !metroOn;
+  localStorage.setItem(METRO_KEY, metroOn ? '1' : '0');
+  if (playing) {
+    if (metroOn) scheduleClicks();
+    else if (playing.clicks) { fadeOut(playing.clicks); playing.clicks = null; }
+  }
+  toast(metroOn ? 'メトロノーム ON：再生中に拍を鳴らします' : 'メトロノーム OFF');
+  updateMetroUI();
+}
+// 単体：テンポ欄・拍子欄の小節（選択中の音符の小節／入力位置の小節）の速さと拍子で鳴らし続ける
+function startSolo(){
+  stopPlay();
+  const c = ac(), bus = c.createGain();
+  bus.connect(master);
+  solo = {next: c.currentTime + 0.08, beat: 0, bus, timer: setInterval(soloTick, 25)};
+  soloTick(); updateMetroUI();
+}
+function soloTick(){
+  if (!solo) return;
+  const c = ac(), m = curMeasure(), ts = tsAt(m);
+  const sec = 60 / tempoAt(m) * 4 / ts.den;   // 1拍（1/den 音符）の秒数。テンポや拍子を変えるとすぐ反映
+  while (solo.next < c.currentTime + 0.15) {
+    if (solo.beat >= ts.num) solo.beat = 0;
+    clickSound(solo.next, solo.beat === 0, solo.bus);
+    solo.next += sec; solo.beat++;
+  }
+}
+function stopSolo(){
+  if (!solo) return;
+  clearInterval(solo.timer); fadeOut(solo.bus);
+  solo = null; updateMetroUI();
+}
+function updateMetroUI(){
+  $('metroBtn').classList.toggle('on', metroOn);
+  $('metroBtn').textContent = metroOn ? '再生時 ON' : '再生時 OFF';
+  $('metroSolo').textContent = solo ? '■ 停止' : '単体 ▶';
+  $('metroSolo').classList.toggle('playing', !!solo);
+}
+$('metroBtn').onclick = toggleMetro;
+$('metroSolo').onclick = () => solo ? stopSolo() : startSolo();
+updateMetroUI();
+
+/* ========== ファイル ========== */
+$('newBtn').onclick = () => {
+  if (anyNotes() && !confirm('現在の楽譜を消して新規作成しますか？（「戻す」で復元できます）')) return;
+  stopPlay(); commit();
+  state = {title:'無題の曲', composer:'', lyricist:'', tempo:120, tempoMap:{}, ts:{num:4, den:4}, tsMap:{}, repeats:{}, voltas:{}, nst: state.nst, clefs: [...state.clefs], mpl: state.mpl, notes:[], lower:[], st3:[], st4:[]}; sel = null; voltaEdit = null; sync(); toast('新しい楽譜を作成しました');
+};
+$('songTpl').innerHTML = '<option value="" selected hidden>テンプレート</option>' +
+  [...new Set(SONG_TPLS.map(t => t.group))].map(g => `<optgroup label="${g}">` +
+    SONG_TPLS.filter(t => t.group === g).map(t => `<option value="${t.id}" title="${t.sub}">${t.title}</option>`).join('') + '</optgroup>').join('');
+$('songTpl').onchange = e => {
+  const t = SONG_TPLS.find(x => x.id === e.target.value);
+  e.target.value = ''; e.target.blur();
+  if (!t) return;
+  if (anyNotes() && !confirm(`現在の楽譜を消して「${t.title}」を開きますか？（「戻す」で復元できます）`)) return;
+  stopPlay(); commit();
+  const d = t.demo ? structuredClone(DEMO) : {notes: tplSeq(t.notes), lower: tplSeq(t.lower)};
+  voltaEdit = null;
+  state = {title: t.title, composer: t.composer || '', lyricist: '', tempo: t.tempo, tempoMap:{}, ts: t.ts || {num:4, den:4}, tsMap:{}, repeats:{}, voltas:{}, mpl: state.mpl,
+           nst: t.demo ? 1 : 2, clefs: ['treble', 'bass', 'bass', 'bass'], notes: d.notes, lower: d.lower || [], st3: [], st4: []};
+  setStaff(0);
+  resetKbBases();
+  sel = null; sync(); toast(`テンプレート「${t.title}」を開きました`);
+};
+$('saveBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 1)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(state.title || 'score').replace(/[\\/:*?"<>|]/g, '_')}.score.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('JSONファイルとして保存しました');
+};
+$('loadBtn').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.notes)) throw 0;
+    const fingOf = p => [1,2,3,4,5].includes(+p.f) ? {f: +p.f} : {};
+    const normNotes = a => (Array.isArray(a) ? a : []).filter(n => DURS.some(x => x.v === n.dur)).map(n => ({s:+n.s||0, acc:normAcc(n.acc), dur:n.dur, rest:!!n.rest, dot:!!n.dot, ...(TUPS.includes(+n.tup) ? {tup:+n.tup} : {}),
+      ...(Array.isArray(n.extra) && n.extra.length ? {extra: n.extra.map(p => ({s:+p.s||0, acc:normAcc(p.acc), ...fingOf(p)}))} : {}),
+      ...fingOf(n),
+      ...normLyrics(n),
+      ...(typeof n.expr === 'string' && n.expr.trim() ? {expr: n.expr.trim().slice(0, 30)} : {}),
+      ...(['p','dz','f'].includes(dynOf(n.dyn)) ? {dyn: dynOf(n.dyn)} : {}),
+      ...(TEMPO_MARKS[n.tmark] ? {tmark: n.tmark} : {}),
+      ...(['<','>'].includes(n.hairpin) ? {hairpin: n.hairpin, ...(Number.isInteger(+n.hpLen) && +n.hpLen >= 1 ? {hpLen: +n.hpLen} : {})} : {})}));
+    stopPlay(); commit();
+    state = {title: String(d.title || '無題の曲'), composer: String(d.composer || '').slice(0, 40), lyricist: String(d.lyricist || '').slice(0, 40), tempo: clampTempo(d.tempo), tempoMap: normTempoMap(d.tempoMap), tempoMarks: normTempoMarks(d.tempoMarks), ts: normTS(d.ts), tsMap: normTSMap(d.tsMap), repeats: normRepeats(d.repeats), voltas: normVoltas(d.voltas), mpl: normMPL(d.mpl),
+             nst: normNst(d), clefs: normClefs(d), notes: normNotes(d.notes), lower: normNotes(d.lower), st3: normNotes(d.st3), st4: normNotes(d.st4)};
+    migrateTempoMarks();
+    voltaEdit = null;
+    setStaff(0);
+    resetKbBases();
+    sel = null; sync(); toast(`「${state.title}」を読み込みました`);
+  } catch { toast('読み込めないファイルです'); }
+};
+$('printBtn').onclick = () => { sel = null; render(); window.print(); };
+
+/* ========== PNG 書き出し ========== */
+// 画像として描くときはページの CSS が効かないので、楽譜用のスタイルを SVG に埋め込む
+const EXPORT_CSS = `
+  svg{color:#24221e}
+  .staff{stroke:#4a463e;stroke-width:1}
+  .bar{stroke:#2b2924;stroke-width:1.3}
+  .ttl{font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;font-size:26px;fill:#24221e;letter-spacing:.05em}
+  .tempo-mark{font-family:Georgia,serif;font-size:14px;fill:#24221e;font-weight:700}
+  .clef{font-family:"Segoe UI Symbol","Noto Music",serif;fill:#24221e}
+  .tsig{font-family:Georgia,serif;font-weight:700;font-size:25px;fill:#24221e}
+  .mnum{font-family:Georgia,serif;font-style:italic;font-size:11px;fill:#8a8578}
+  .tmark{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-weight:700;font-size:15px;fill:#24221e}
+  .note{color:#24221e;fill:#24221e}
+  .acc{font-family:"Segoe UI Symbol",serif;font-size:19px}
+  .tupnum{font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:13px;fill:#24221e}
+  .lyric{font-family:"Yu Gothic UI","Hiragino Sans",sans-serif;font-size:13px;fill:#24221e}
+  .dyn{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-weight:700;font-size:19px}
+  .fing{font-family:Georgia,serif;font-weight:700;font-size:12px;fill:#24221e}
+  .volta{font-family:Georgia,serif;font-weight:700;font-size:13px;fill:#24221e}
+  .credit{font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;font-size:13px;fill:#24221e}
+  .expr{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-size:15px;fill:#24221e}
+  .vnum{font-family:"Yu Gothic UI","Hiragino Sans",sans-serif;font-size:12px;fill:#24221e}`;
+function exportPNG(){
+  render({forExport: true});   // 空の小節を省いた PNG 用の楽譜を描いて複製し、すぐ画面用に描き直す
+  const svg = $('score'), W = +svg.getAttribute('width'), Ht = +svg.getAttribute('height');
+  const clone = svg.cloneNode(true);
+  render();
+  clone.querySelectorAll('.cursor, .cursor-tri, #ghost, .hit').forEach(el => el.remove());   // 編集用の表示を除く
+  clone.querySelectorAll('.note').forEach(el => el.classList.remove('sel', 'play'));
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = EXPORT_CSS;
+  clone.insertBefore(style, clone.firstChild);
+  const img = new Image();
+  img.onload = () => {
+    const scale = 2, pad = 24;   // 2倍解像度・余白 24px
+    const cv = document.createElement('canvas');
+    cv.width = (W + pad*2) * scale; cv.height = (Ht + pad*2) * scale;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, pad*scale, pad*scale, W*scale, Ht*scale);
+    cv.toBlob(blob => {
+      if (!blob) { toast('PNGを作れませんでした'); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(state.title || 'score').replace(/[\\/:*?"<>|]/g, '_')}.png`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast('PNG画像として保存しました');
+    }, 'image/png');
+  };
+  img.onerror = () => toast('PNGを作れませんでした');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+}
+$('pngBtn').onclick = exportPNG;
+
+/* ========== 歌詞 ========== */
+let lyricIdx = null;   // 歌詞を編集中の音符
+function nextSung(i, dir){   // 休符を飛ばして次（前）の音符
+  for (let j = i + dir; j >= 0 && j < ST().length; j += dir) if (!ST()[j].rest) return j;
+  return null;
+}
+function openLyric(i){
+  if (i == null || !ST()[i]) { toast('先に音符を入力してください'); return; }
+  if (lyricIdx != null && lyricIdx !== i) saveLyric();   // 編集中の歌詞を保存してから移る
+  if (ST()[i].rest) { i = nextSung(i, 1) ?? nextSung(i, -1); if (i == null) return; }
+  lyricIdx = i; sel = i; selByClick = true;
+  render(); updateUI();
+  const inp = $('lyricInput');
+  inp.value = lyrOf(ST()[i], curLyr);
+  inp.hidden = false; inp.focus(); inp.select();
+  revealSel();
+}
+function placeLyricInput(){
+  const inp = $('lyricInput'), svg = $('score');
+  const sys = geo.msys[layout.items[staff][lyricIdx].m];
+  const x = geo.noteX[staff][lyricIdx], sy = staffY(sys, staff);
+  inp.style.left = (svg.offsetLeft + x - 50) + 'px';
+  inp.style.top = (svg.offsetTop + sy + lyricDY(staff) + dropOf(sys, staff) + curLyr*LYR_LH - 19) + 'px';
+}
+function saveLyric(){
+  const n = lyricIdx != null && ST()[lyricIdx];
+  if (!n) return;
+  const v = $('lyricInput').value.trim();
+  if (lyrOf(n, curLyr) !== v) { commit(); setLyr(n, curLyr, v); sync(); }
+}
+function closeLyric(){ saveLyric(); lyricIdx = null; $('lyricInput').hidden = true; }
+$('lyricInput').addEventListener('keydown', e => {
+  e.stopPropagation();                               // 音符入力のショートカットを効かせない
+  if (e.isComposing || e.keyCode === 229) return;    // 日本語変換中の Enter は無視
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    e.preventDefault();
+    const i = lyricIdx;
+    saveLyric();
+    const j = nextSung(i, e.shiftKey ? -1 : 1);
+    if (j == null) closeLyric(); else openLyric(j);
+  } else if (e.key === 'Escape') { e.preventDefault(); closeLyric(); }
+});
+$('lyricInput').addEventListener('keyup', e => e.stopPropagation());
+$('lyricInput').addEventListener('blur', () => { if (lyricIdx != null) closeLyric(); });
+svgEl.addEventListener('dblclick', e => {
+  const hit = e.target.closest('.hit');
+  if (hit) setStaff(staffOf(hit));
+  const i = hit ? +hit.dataset.i : (selByClick ? sel : null);
+  if (i != null) openLyric(i);
+});
+$('lyricBtn').onclick = () => openLyric(targetIndex());
+$('lyrLine').innerHTML = Array.from({length: LYR_MAX}, (_, j) => `<option value="${j}">${j + 1}番</option>`).join('');
+$('lyrLine').onchange = e => {             // 行を変える（編集中なら今の行を保存して、同じ音符の新しい行を開く）
+  const i = lyricIdx;
+  if (i != null) saveLyric();
+  curLyr = +e.target.value; e.target.blur();
+  if (i != null) openLyric(i); else updateUI();
+};
+
+/* ========== 発想標語 ========== */
+const EXPRS = [['dolce', '甘く柔らかに'], ['cantabile', '歌うように'], ['espressivo', '表情豊かに'], ['legato', 'なめらかに'],
+  ['leggiero', '軽く'], ['grazioso', '優雅に'], ['maestoso', '堂々と'], ['con brio', '生き生きと'], ['con moto', '動きをつけて'],
+  ['con fuoco', '火のように激しく'], ['animato', '活気をもって'], ['agitato', '激しく興奮して'], ['tranquillo', '静かに落ち着いて'],
+  ['semplice', '素朴に'], ['sostenuto', '音を保って'], ['scherzando', 'おどけて'], ['giocoso', '楽しげに'], ['marcato', 'はっきりと'],
+  ['pesante', '重々しく'], ['misterioso', '神秘的に'], ['amabile', '愛らしく'], ['appassionato', '情熱的に'], ['brillante', '華やかに'],
+  ['delicato', '繊細に'], ['energico', '力強く'], ['sotto voce', 'ひそやかに']];
+$('exprList').innerHTML = EXPRS.map(([v, ja]) => `<option value="${v}">${ja}</option>`).join('');
+let exprTarget = null;                   // 欄を使い始めた時の対象 {k: 段, i: 音符}（クリックで選び直す前の音符に付ける）
+$('exprInput').addEventListener('focus', () => { exprTarget = {k: staff, i: targetIndex()}; });
+function applyExpr(){
+  const T = exprTarget || {k: staff, i: targetIndex()};
+  const i = T.i, n = NOTES(T.k)[i], v = $('exprInput').value.trim().slice(0, 30);
+  if (!n) { if (v) toast('先に音符を入力してください'); $('exprInput').value = ''; return; }
+  if ((n.expr || '') === v) return;
+  commit();
+  if (v) n.expr = v; else delete n.expr;
+  sync();
+  toast(v ? `発想標語「${v}」を付けました` : '発想標語を外しました');
+}
+$('exprInput').addEventListener('change', applyExpr);
+$('exprInput').addEventListener('keyup', e => e.stopPropagation());
+
+/* ========== 起動 ========== */
+migrateTempoMarks();
+buildTplButtons();
+buildDurButtons();
+buildPiano();
+render(); updateUI();
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 80); });
+</script>
+</body>
+</html>
